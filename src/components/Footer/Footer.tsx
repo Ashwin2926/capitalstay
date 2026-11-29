@@ -210,7 +210,7 @@ export default function Footer({ toggleForm }: FooterProps) {
             <div className="cta-text">
               <h2>Book your stay with confidence</h2>
               <p>Luxury serviced apartments in Dubai — flexible, secure, and fully managed.</p>
-              <button onClick={() => handleNav("https://booking.capitalstayuae.com", true)}>Book now</button>
+              <button onClick={() => handleNav("/stays")}>Book now</button>
             </div>
           </div>
         )}
@@ -236,7 +236,7 @@ export default function Footer({ toggleForm }: FooterProps) {
                 <FooterLink onNavigate={handleNav} to="/#about-us">Our Story</FooterLink>
                 <FooterLink onNavigate={handleNav} to="/#testimonials">Client Reviews</FooterLink>
                 <FooterLink onNavigate={handleNav} to="/team">Meet the Team</FooterLink>
-                <FooterLink onNavigate={handleNav} to="https://booking.capitalstayuae.com" external>Book Now</FooterLink>
+                <FooterLink onNavigate={handleNav} to="/stays">Book a Stay</FooterLink>
               </ul>
             </div>
             <div>

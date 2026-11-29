@@ -1,4 +1,7 @@
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
+
+const MotionLink = motion.create(Link);
 import { Helmet } from "react-helmet-async";
 import MobileRail from "../ui/MobileRail";
 
@@ -10,36 +13,29 @@ const ArrowRightLong = () => (
 );
 
 function ExploreOptionsPage() {
-  // Update these URLs with the actual filter links from your Booking.com/Hostaway engine
+  // Each card opens the Stays page filtered to that area (live Hostaway listings).
   const locations = [
     {
       name: "Downtown Dubai",
-      description: "Iconic landmarks, luxury shopping, and energetic nightlife. Explore exclusive short-term rentals.",
+      description: "Iconic landmarks, luxury shopping and Burj Khalifa views. Explore our homes in the heart of the city.",
       image: "/assets/discover/downtown.webp",
       isFeatured: true,
-      bookingUrl: "https://booking.capitalstayuae.com/listings/389018"
+      bookingUrl: "/stays?dest=downtown-dubai",
     },
     {
       name: "Dubai Marina",
-      description: "Stunning waterfront views, upscale dining, and breathtaking skyline. Perfect for a premium stay.",
+      description: "Stunning waterfront views, upscale dining and a breathtaking skyline. Perfect for a premium stay.",
       image: "/assets/discover/marina.webp",
       isFeatured: false,
-      bookingUrl: "https://booking.capitalstayuae.com/listings/457363"
+      bookingUrl: "/stays?dest=dubai-marina",
     },
     {
-      name: "Beachfront Palm Jumeriah",
-      description: "Serene residential community with modern villas and lush greenery. Ideal for longer stays.",
+      name: "JBR Beachfront",
+      description: "Step straight onto the sand at Jumeirah Beach Residence, with The Walk's cafés and sea views on your doorstep.",
       image: "/assets/discover/beachfront.webp",
       isFeatured: false,
-      bookingUrl: "https://booking.capitalstayuae.com/listings/389016"
-    }
-    // {
-    //   name: "Azizi Riviera at Meydan One",
-    //   description: "Dynamic commercial hub with high-rise offices and scenic canal views. Best for business travelers.",
-    //   image: "/assets/discover/azizi.webp",
-    //   isFeatured: false,
-    //   bookingUrl: "https://booking.capitalstayuae.com/listings/389022"
-    // }
+      bookingUrl: "/stays?dest=jbr",
+    },
   ];
 
   return (
@@ -55,7 +51,7 @@ function ExploreOptionsPage() {
               "position": i + 1,
               "name": loc.name,
               "description": loc.description,
-              "url": loc.bookingUrl
+              "url": `https://capitalstayuae.com${loc.bookingUrl}`
             }))
           })}
         </script>
@@ -109,11 +105,9 @@ function ExploreOptionsPage() {
           getSlideClassName={(i) => (locations[i]?.isFeatured ? "md:col-span-2 md:row-span-2 md:h-auto" : "md:col-span-2 md:h-auto")}
         >
           {locations.map((loc, idx) => (
-            <motion.a
+            <MotionLink
               key={idx}
-              href={loc.bookingUrl}
-              target="_blank" // Opens booking engine in a new tab to keep users on main site
-              rel="noopener noreferrer"
+              to={loc.bookingUrl}
               className={`journal-item ${loc.isFeatured ? "is-featured" : ""}`}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -127,11 +121,11 @@ function ExploreOptionsPage() {
                   <h3 className="card-title">{loc.name}</h3>
                   <p className="card-desc">{loc.description}</p>
                   <div className="explore-link">
-                    BOOK IN {loc.name.toUpperCase()} <ArrowRightLong />
+                    VIEW STAYS IN {loc.name.toUpperCase()} <ArrowRightLong />
                   </div>
                 </div>
               </div>
-            </motion.a>
+            </MotionLink>
           ))}
         </MobileRail>
       </section>

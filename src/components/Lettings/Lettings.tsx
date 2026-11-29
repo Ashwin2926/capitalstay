@@ -1,7 +1,7 @@
 import ReadMore from "../ui/ReadMore";
 import  { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion"; // Add motion for refined effects
-import { useSeo } from "../../hooks/useSeo";
  
 const LettingsSchema = () => (
   <script type="application/ld+json">
@@ -32,17 +32,6 @@ function Lettings() {
   const letting1 = "/assets/lettings/lettings1.webp";
   const letting2 = "/assets/lettings/lettings2.webp";
 
- useSeo({
-    title: "Luxury Short Term Rentals & Holiday Homes in Dubai",
-    description: "Book premium DTCM-licensed holiday homes in Dubai Marina and Downtown. 5-star service, best rates, and seamless check-in.",
-    keywords: "Dubai holiday homes, short term rentals Dubai, Airbnb Dubai Marina, vacation rentals Business Bay"
-  });
-  // --- Booking URL Constant ---
- 
-    const handleNavigateToBooking = () => {
-    window.location.href = "https://booking.capitalstayuae.com/";
-    
-  };
 
   // Intersection Observer for fade-in animations
   useEffect(() => {
@@ -227,12 +216,9 @@ function Lettings() {
               services.
             </p>
             </ReadMore>
-            <button
-                onClick={handleNavigateToBooking} // <-- Added Booking Link
-              className="btn-premium"
-            >
+            <Link to="/stays" className="btn-premium inline-block no-underline">
               View Long-Term Properties
-            </button>
+            </Link>
           </motion.div>
           <motion.div
             initial="hidden"
@@ -271,12 +257,9 @@ function Lettings() {
               on-call experienced host, luxury bed linens, towels, and essential amenities.
             </p>
             </ReadMore>
-            <button
-              onClick={handleNavigateToBooking}  
-              className="btn-premium"
-            >
+            <Link to="/stays" className="btn-premium inline-block no-underline">
               Book Short-Term Stay
-            </button>
+            </Link>
           </motion.div>
           <motion.div
             className="lg:order-1"

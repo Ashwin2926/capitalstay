@@ -252,7 +252,7 @@ const CallToAction: React.FC<CallToActionProps> = ({ showForm, toggleForm }) => 
             Rent your property confidently with Capital Stay
           </h2>
           <p className="text-sm md:text-base mb-4 opacity-90">
-            Professional <Link to="/management" className="text-white font-bold underline underline-offset-2">property management</Link> with 24/7 support and higher returns.
+            Professional <Link to="/landlord-services/property-management" className="text-white font-bold underline underline-offset-2">property management</Link> with 24/7 support and higher returns.
           </p>
           <button
             className="btn-cta-premium"

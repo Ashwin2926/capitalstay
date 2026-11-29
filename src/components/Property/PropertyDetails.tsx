@@ -7,6 +7,9 @@ import MobileRail from "../ui/MobileRail";
 import ReadMore from "../ui/ReadMore";
 import NotFound from "../NotFound";
 import { Helmet } from "react-helmet-async";
+import { Link } from "react-router-dom";
+import AreaStays from "../Stays/AreaStays";
+import { destinationForLocationPage } from "../../lib/stays/areas";
 
 // --- Interfaces for Type Safety ---
 
@@ -48,7 +51,7 @@ const { propertyKey } = useParams<{ propertyKey: string }>();
     // Original Logic for Breadcrumbs
     const breadcrumbs = [
         { name: "Home", href: "/" },
-        { name: "Locations", href: "/locations" },
+        { name: "Stays", href: "/stays" },
         { name: cleanKey?.replace(/-/g, " ") || "Details", href: "#" },
     ];
 
@@ -84,7 +87,7 @@ const { propertyKey } = useParams<{ propertyKey: string }>();
             <Helmet>
                 <title>{property.meta_title}</title>
                 <meta name="description" content={property.meta_description} />
-                <link rel="canonical" href={`https://capitalstayuae.com/locations/${propertyKey}`} />
+                <link rel="canonical" href={`https://capitalstayuae.com/luxury-apartments-in-${cleanKey}`} />
                 <meta property="og:title" content={property.meta_title} />
                 <meta property="og:description" content={property.meta_description} />
                 <meta property="og:type" content="website" />
@@ -254,18 +257,19 @@ const { propertyKey } = useParams<{ propertyKey: string }>();
                                     ))}
                                 </div>
                                 <div className="mt-12">
-                                    <a 
-                                        href="https://booking.capitalstayuae.com" 
+                                    <Link
+                                        to={`/stays${destinationForLocationPage(cleanKey ?? "") ? `?dest=${destinationForLocationPage(cleanKey ?? "")}` : ""}`}
                                         className="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl transition-all shadow-lg"
                                     >
                                         BOOK YOUR STAY
-                                    </a>
+                                    </Link>
                                 </div>
                             </div>
                         )}
                     </aside>
                 </div>
             </div>
+            <AreaStays destination={destinationForLocationPage(cleanKey ?? "")} />
         </div>
     );
 };

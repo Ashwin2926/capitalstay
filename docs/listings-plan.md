@@ -79,6 +79,18 @@ Hostaway data to clean up (the site shows whatever Hostaway has):
 - Accessibility: keyboard-usable calendar and filters, labelled controls, 44 px touch targets,
   reduced-motion respected.
 
+## Status (29 Nov 2026)
+
+Built on branch `claude/practical-babbage-8kfsq3`: phases 1–5 below, except putting the key on the server.
+- `/stays` and `/stays/:id/:slug` pages, live calendar, price quote and Reserve hand-off.
+- Hero search, Key Destinations (Palm Jumeirah replaced by JBR Beachfront), Lettings buttons, navbar
+  **Stays**, footer, About link, 404 page and all 24 location pages now lead to `/stays`.
+- Fixed: dead FAQ `/management` link, `/locations` breadcrumb, location page canonical URLs (pointed at
+  404s), sitemap (30 broken URLs removed), duplicate home page title, "Yatch".
+- Local development without a key: `npm run dev:mock` (fake Hostaway in `scripts/dev/`).
+- Still to do: phase 0 (upload `hostaway-config.php`, see `docs/hostaway-setup.md`), then check on the live
+  site that Hostaway honours the date filter (`availabilityDateStart/End`) and that checkout opens pre-filled.
+
 ## 3. Order of work
 
 | Phase | What | Visible to guests |

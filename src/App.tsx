@@ -28,6 +28,8 @@ const NewsAndAccomplishments = lazy(() => import("./components/Team/Feed"));
 const TeamPage = lazy(() => import("./components/Team/Team"));
 const NotFound = lazy(() => import("./components/NotFound"));
 const PropertyDetails = lazy(() => import("./components/Property/PropertyDetails"));
+const StaysPage = lazy(() => import("./components/Stays/StaysPage"));
+const StayDetailPage = lazy(() => import("./components/Stays/StayDetailPage"));
 
 
 
@@ -100,7 +102,8 @@ const MainContent: React.FC<{ showForm: boolean; toggleForm: () => void }> = ({
   const location = useLocation();
   const reduceMotion = useReducedMotion();
 
-  // Scroll to top/anchors on route change
+  // Scroll to top/anchors when the page changes (not when only the query string changes,
+  // e.g. picking dates or filters on the Stays pages)
   useEffect(() => {
     const hash = location.hash.substring(1); 
     if (hash) {
@@ -111,7 +114,7 @@ const MainContent: React.FC<{ showForm: boolean; toggleForm: () => void }> = ({
     } else {
       window.scrollTo(0, 0);
     }
-  }, [location]);
+  }, [location.pathname, location.hash]);
 
   return (
     <motion.div
@@ -143,6 +146,9 @@ const MainContent: React.FC<{ showForm: boolean; toggleForm: () => void }> = ({
         <Route path="/landlord-services/furnishing-solutions" element={<FurnishingPage/>} />
         <Route path="/news" element={<NewsAndAccomplishments />} />
         <Route path="/team" element={<TeamPage />} />
+        <Route path="/stays" element={<StaysPage />} />
+        <Route path="/stays/:id" element={<StayDetailPage />} />
+        <Route path="/stays/:id/:slug" element={<StayDetailPage />} />
         
         {/* Dynamic Property Route */}
        <Route path="/:propertyKey" element={<PropertyDetails />} />

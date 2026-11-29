@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Local Hostaway mock cache
+scripts/dev/hostaway-cache/

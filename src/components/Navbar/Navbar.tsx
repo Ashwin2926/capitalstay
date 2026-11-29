@@ -22,7 +22,7 @@ interface GuestServiceMappings {
   maidServices: string;
   carRental: string;
   privateChef: string;
-  yatchRentals: string;
+  yachtRentals: string;
 }
 
 type DropdownName = "landlord" | "guest" | "more" | null;
@@ -41,7 +41,7 @@ const guestServiceMappings: GuestServiceMappings = {
   maidServices: "services#daily-maid-services",
   carRental: "services#car-rental",
   privateChef: "services#private-chef",
-  yatchRentals: "services#yatch-rental-services",
+  yachtRentals: "services#yatch-rental-services",
 };
 
 const formatKey = (key: string) =>
@@ -100,8 +100,8 @@ const SiteNavigationSchema = () => (
         },
         {
           "@type": "WebPage",
-          name: "Vacation Rentals Al Barsha & Business Bay",
-          url: "https://capitalstayuae.com/locations",
+          name: "Holiday Homes & Stays",
+          url: "https://capitalstayuae.com/stays",
         },
         {
           "@type": "WebPage",
@@ -245,6 +245,7 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
   };
 
   const isHomeActive = currentPath === "";
+  const isStaysActive = currentPath.startsWith("stays");
   const isLandlordActive = currentPath.startsWith("landlord-services");
   const isGuestActive = currentPath.startsWith("services");
   const isAboutActive = ["about-us", "testimonials", "team"].includes(currentPath);
@@ -274,7 +275,22 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
         >
           <ul className="lg:flex lg:space-x-1 lg:items-center w-full lg:w-auto">
             <li>
-              <button className={getNavLinkClasses(isHomeActive)} onClick={(e) => handleLinkClick(e, "home")}>Home</button>
+              <button className={isNavOpen ? mobileLinkBase : getNavLinkClasses(isHomeActive)} onClick={(e) => handleLinkClick(e, "home")}>Home</button>
+            </li>
+
+            <li>
+              <a
+                href="/stays"
+                className={isNavOpen ? mobileLinkBase : getNavLinkClasses(isStaysActive)}
+                aria-current={isStaysActive ? "page" : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  closeNav();
+                  navigate("/stays");
+                }}
+              >
+                Stays
+              </a>
             </li>
 
             <li className="relative w-full lg:w-auto" ref={landlordDropdownRef}>

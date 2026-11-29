@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { DESTINATIONS } from "../../lib/stays/areas";
+import { track } from "../../lib/stays/analytics";
 
 // --- Premium Icons (Optimized with aria-hidden) ---
 interface IconProps {
@@ -33,12 +36,14 @@ const backgroundImages = [
   "/assets/background4.webp"
 ];
 
-const dubaiLocations = ["Dubai", "Fujairah", "Ras Al-Khaimah", "Sharjah"];
+// Destinations come from the areas where we have live listings.
+const destinationOptions = [{ value: "", label: "Any destination" }, ...DESTINATIONS];
 
 export default function HeroSection() {
   const [currentIdx, setCurrentIdx] = useState(0);
   const reduceMotion = useReducedMotion();
-  const [location, setLocation] = useState('Any location');
+  const navigate = useNavigate();
+  const [location, setLocation] = useState('');
   const [isLocationOpen, setIsLocationOpen] = useState(false);
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
@@ -47,7 +52,6 @@ export default function HeroSection() {
   const checkInRef = useRef<HTMLInputElement>(null);
   const checkOutRef = useRef<HTMLInputElement>(null);
 
-  const HOSTAWAY_BASE_URL = 'https://booking.capitalstayuae.com/search';
   const getTodayString = () => new Date().toISOString().split('T')[0];
 
   const isDateInvalid = checkIn && checkOut && new Date(checkOut) <= new Date(checkIn);
@@ -107,12 +111,16 @@ export default function HeroSection() {
 
   const handleSearch = (e: React.FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
-    if (!checkIn) return openPicker(checkInRef.current);
-    if (!checkOut) return openPicker(checkOutRef.current);
+    // Dates are optional; if only one is set, ask for the other.
+    if (checkIn && !checkOut) return openPicker(checkOutRef.current);
+    if (!checkIn && checkOut) return openPicker(checkInRef.current);
     if (isDateInvalid) return;
-    let url: string = `${HOSTAWAY_BASE_URL}?start=${checkIn}&end=${checkOut}&numberOfGuests=${guests}`;
-    if (location !== 'Any location') url += `&city=${encodeURIComponent(location)}`;
-    window.open(url, '_blank');
+    const params = new URLSearchParams();
+    if (location) params.set('dest', location);
+    if (checkIn && checkOut) { params.set('start', checkIn); params.set('end', checkOut); }
+    if (guests > 1) params.set('guests', String(guests));
+    track('search', { search_term: location || 'any', start_date: checkIn, end_date: checkOut, guests, location: 'home_hero' });
+    navigate(`/stays${params.toString() ? `?${params}` : ''}`);
   };
 
   return (
@@ -305,21 +313,21 @@ export default function HeroSection() {
                   <IconLocation style={{ color: '#2563eb' }} aria-hidden="true" />
                   <span className="min-w-0">
                     <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Where</span>
-                    <span className={`block truncate text-[15px] font-medium ${location === 'Any location' ? 'text-slate-500' : 'text-slate-900'}`}>
-                      {location === 'Any location' ? 'Any destination' : location}
+                    <span className={`block truncate text-[15px] font-medium ${location ? 'text-slate-900' : 'text-slate-500'}`}>
+                      {destinationOptions.find(d => d.value === location)?.label ?? 'Any destination'}
                     </span>
                   </span>
                 </button>
                 {isLocationOpen && (
-                  <ul role="listbox" aria-label="Destination" className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl lg:min-w-[260px]">
-                    {['Any location', ...dubaiLocations].map(loc => (
-                      <li key={loc} role="option" aria-selected={location === loc}>
+                  <ul role="listbox" aria-label="Destination" className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 max-h-[min(60vh,420px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl lg:min-w-[260px]">
+                    {destinationOptions.map(({ value: loc, label }) => (
+                      <li key={loc || 'any'} role="option" aria-selected={location === loc}>
                         <button
                           type="button"
                           onClick={() => { setLocation(loc); setIsLocationOpen(false); }}
                           className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm font-medium transition hover:bg-slate-50 ${location === loc ? 'text-blue-600' : 'text-slate-700'}`}
                         >
-                          {loc === 'Any location' ? 'Any destination' : loc}
+                          {label}
                           {location === loc && <span aria-hidden="true">✓</span>}
                         </button>
                       </li>
