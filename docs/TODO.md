@@ -24,7 +24,7 @@ payment step happens on Hostaway's secure checkout (booking.capitalstayuae.com, 
 ### Needed before starting
 - [ ] A sample Hostaway checkout URL (open a property on booking.capitalstayuae.com, pick
       dates + guests, click Book, copy the URL) to confirm the deep-link format.
-- [ ] Where the proxy runs (cPanel PHP/Node app, Vercel or Cloudflare Worker).
+- [x] Where the proxy runs: cPanel PHP (`public/api/hostaway.php`, setup in `docs/hostaway-setup.md`).
 - [ ] Hostaway Account ID + API key (Hostaway > Settings > Hostaway API), stored as
       server environment variables.
 - [ ] Verify request formats, rate limits and direct-booking channel ID against

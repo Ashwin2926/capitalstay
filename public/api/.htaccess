@@ -1,0 +1,5 @@
+# Only the proxy script is reachable in this folder; no directory listings.
+Options -Indexes
+<FilesMatch "^(?!hostaway\.php$).*$">
+  Require all denied
+</FilesMatch>
