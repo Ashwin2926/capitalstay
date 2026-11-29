@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets (Hostaway API key etc.) - never commit
+.env
+.env.*
+!.env.example
