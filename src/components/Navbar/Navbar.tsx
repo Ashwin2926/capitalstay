@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { FaBars, FaTimes, FaAngleDown } from "react-icons/fa";
 import { prefetchStays } from "../lib/hostaway";
+import MobileMenu from "./MobileMenu";
 
 const whiteLogo = "/assets/logo_white.webp";
 
@@ -47,8 +48,9 @@ const guestServiceMappings: GuestServiceMappings = {
   yatchRentals: "services#yatch-rental-services",
 };
 
+const GUEST_LABELS: Record<string, string> = { yatchRentals: "Yacht Rentals" };
 const formatKey = (key: string) =>
-  key.replace(/([A-Z])/g, " $1").replace(/^\w/, (c) => c.toUpperCase());
+  GUEST_LABELS[key] ?? key.replace(/([A-Z])/g, " $1").replace(/^\w/, (c) => c.toUpperCase());
 
 interface DropdownItemProps {
   children: React.ReactNode;
@@ -272,10 +274,7 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
           {isNavOpen ? <FaTimes size={24} color="white" /> : <FaBars size={24} color="white" />}
         </button>
 
-        <div
-          ref={navRef}
-          className={`lg:flex lg:items-center lg:w-auto ${isNavOpen ? "fixed top-0 right-0 w-[85%] max-w-sm h-screen pt-24 pb-8 px-6 overflow-y-auto bg-black/90 backdrop-blur-md flex flex-col items-start text-white" : "hidden"}`}
-        >
+        <div className="hidden lg:flex lg:items-center lg:w-auto">
           <ul className="lg:flex lg:space-x-1 lg:items-center w-full lg:w-auto">
             <li>
               <button className={getNavLinkClasses(isHomeActive)} onClick={(e) => handleLinkClick(e, "home")}>Home</button>
@@ -341,6 +340,15 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
           </ul>
         </div>
       </div>
+
+      <MobileMenu
+        open={isNavOpen}
+        panelRef={navRef}
+        currentPath={currentPath}
+        onClose={closeNav}
+        onNavigate={(e, key) => handleLinkClick(e, key)}
+        onListProperty={handleListProperty}
+      />
     </nav>
   );
 }
