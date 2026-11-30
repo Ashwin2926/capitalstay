@@ -69,7 +69,9 @@ export default function StaysPage() {
 
   const results = useMemo(() => {
     if (!listings) return [];
-    const out = filterListings(listings, filters);
+    let out = filterListings(listings, filters);
+    // A search with no matches (e.g. from the home page) falls back to every home rather than a dead end.
+    if (out.length === 0 && filters.q) out = filterListings(listings, { ...filters, q: "" });
     const price = (l: Listing) => l.price ?? Infinity;
     if (sort === "price-asc") out.sort((a, b) => price(a) - price(b));
     if (sort === "price-desc") out.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
@@ -245,6 +247,11 @@ export default function StaysPage() {
                 </label>
               </div>
 
+              {filters.q && results.length > 0 && listings && filterListings(listings, filters).length === 0 && (
+                <p className="mb-4 rounded-2xl bg-white px-4 py-3 text-sm text-gray-700 ring-1 ring-gray-200">
+                  No homes match “{filters.q}” yet, so here are all our homes{filters.guests > 1 || filters.bedrooms ? " that fit your group" : ""}.
+                </p>
+              )}
               {results.length === 0 ? (
                 <div className="rounded-3xl border border-dashed border-gray-300 bg-white p-10 text-center">
                   <p className="font-display text-2xl text-gray-900">No homes match your search</p>

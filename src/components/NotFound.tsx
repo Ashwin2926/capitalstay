@@ -39,12 +39,12 @@ export default function NotFound() {
           >
             Back to home
           </Link>
-          <a
-            href="https://booking.capitalstayuae.com"
+          <Link
+            to="/stays"
             className="rounded-full border border-white/30 px-7 py-3 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             Browse available stays
-          </a>
+          </Link>
         </div>
 
         <nav aria-label="Popular neighbourhoods" className="mt-12">

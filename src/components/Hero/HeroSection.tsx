@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
@@ -36,6 +37,7 @@ const backgroundImages = [
 const dubaiLocations = ["Dubai", "Fujairah", "Ras Al-Khaimah", "Sharjah"];
 
 export default function HeroSection() {
+  const navigate = useNavigate();
   const [currentIdx, setCurrentIdx] = useState(0);
   const reduceMotion = useReducedMotion();
   const [location, setLocation] = useState('Any location');
@@ -47,7 +49,6 @@ export default function HeroSection() {
   const checkInRef = useRef<HTMLInputElement>(null);
   const checkOutRef = useRef<HTMLInputElement>(null);
 
-  const HOSTAWAY_BASE_URL = 'https://booking.capitalstayuae.com/search';
   const getTodayString = () => new Date().toISOString().split('T')[0];
 
   const isDateInvalid = checkIn && checkOut && new Date(checkOut) <= new Date(checkIn);
@@ -110,9 +111,10 @@ export default function HeroSection() {
     if (!checkIn) return openPicker(checkInRef.current);
     if (!checkOut) return openPicker(checkOutRef.current);
     if (isDateInvalid) return;
-    let url: string = `${HOSTAWAY_BASE_URL}?start=${checkIn}&end=${checkOut}&numberOfGuests=${guests}`;
-    if (location !== 'Any location') url += `&city=${encodeURIComponent(location)}`;
-    window.open(url, '_blank');
+    const params = new URLSearchParams({ start: checkIn, end: checkOut });
+    if (guests > 1) params.set('guests', String(guests));
+    if (location !== 'Any location') params.set('q', location);
+    navigate(`/stays?${params}`);
   };
 
   return (

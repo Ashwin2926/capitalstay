@@ -178,7 +178,7 @@ useEffect(() => {
             >
               Capital Stay is{" "}
               <Link
-                to="https://booking.capitalstayuae.com/search"
+                to="/stays"
                 className="text-blue-600 font-medium hover:underline"
               >
                 Dubai’s Premium short-term rental expert
