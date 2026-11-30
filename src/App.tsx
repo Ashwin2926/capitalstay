@@ -19,6 +19,7 @@ import FloatingButtons from "./components/FloatingButtons/FloatingButtons";
 import PropertyListingModal from "./components/Management/PropertyListingModal";
 import ScrollProgress from "./components/ui/ScrollProgress";
 import { motion, useReducedMotion } from "framer-motion";
+import { prefetchStays } from "./components/lib/hostaway";
 
 // Secondary pages load on demand so the home page ships less code
 const ServicesPage = lazy(() => import("./components/Services/Services"));
@@ -63,6 +64,15 @@ useSeo({
   title: "Luxury Holiday Homes Dubai",
   description: "Premium short-term rentals and property management in Dubai."
 });
+
+  // Once the page has settled, quietly warm Book a Stay so it opens instantly.
+  useEffect(() => {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    const t = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(prefetchStays) : prefetchStays()), 2500);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 150);

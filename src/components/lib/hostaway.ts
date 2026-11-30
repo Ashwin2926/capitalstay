@@ -83,11 +83,39 @@ function cached<T>(key: string, fn: () => Promise<T>): Promise<T> {
   return memo.get(key) as Promise<T>;
 }
 
+// Last good list is kept on the visitor's device so returning visitors see homes instantly
+// while a fresh copy loads in the background.
+const LS_KEY = "cs_stays_v2"; // bump with the proxy's CACHE_VERSION
+const LS_MAX_AGE = 7 * 86400000;
+
+export function getCachedListings(): Listing[] | null {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    const { t, data } = JSON.parse(raw);
+    return Date.now() - t < LS_MAX_AGE && Array.isArray(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 export const getListings = () =>
-  cached("listings", () => call<{ listings: Listing[] }>({ action: "listings" }).then((r) => r.listings));
+  cached("listings", () =>
+    call<{ listings: Listing[] }>({ action: "listings" }).then((r) => {
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify({ t: Date.now(), data: r.listings }));
+      } catch {
+        /* storage full or blocked: fine, just no instant cache */
+      }
+      return r.listings;
+    })
+  );
 
 export const getListing = (id: number) =>
   cached(`listing:${id}`, () => call<{ listing: Listing }>({ action: "listing", id }).then((r) => r.listing));
+
+/** Summary from the list (name, photos, facts) to paint a property page before its details arrive. */
+export const getListingPreview = (id: number) => getCachedListings()?.find((l) => l.id === id) ?? null;
 
 export const getCalendar = (id: number, start: string, end: string) =>
   cached(`cal:${id}:${start}:${end}`, () =>
@@ -97,16 +125,34 @@ export const getCalendar = (id: number, start: string, end: string) =>
 export const getQuote = (id: number, start: string, end: string, guests: number, signal?: AbortSignal) =>
   call<{ quote: Quote }>({ action: "quote", id, start, end, guests }, signal).then((r) => r.quote);
 
-/** Hostaway booking-engine page for this listing, pre-filled with dates and guests. */
+// ---------------------------------------------------------------- prefetch
+
+const loadStaysPage = () => import("../Stays/StaysPage");
+const loadStayDetail = () => import("../Stays/StayDetail");
+
+/** Warm the Book a Stay page (code + data), e.g. on menu hover or when the browser is idle. */
+export function prefetchStays() {
+  loadStaysPage().catch(() => {});
+  getListings().catch(() => {});
+}
+
+/** Warm a property page (code, details and calendar), e.g. when a finger or cursor reaches its card. */
+export function prefetchStay(id: number) {
+  loadStayDetail().catch(() => {});
+  getListing(id).catch(() => {});
+  const today = toISO(new Date());
+  getCalendar(id, today, addDays(today, 365)).catch(() => {});
+}
+
+/**
+ * Hostaway checkout for this listing, pre-filled with dates and guests (verified 30 Nov 2026:
+ * /checkout/{id}?start&end&numberOfGuests opens "Finalize your booking" with them). Without dates
+ * it falls back to the listing page so the guest can pick them there.
+ */
 export function bookingUrl(id: number, start?: string | null, end?: string | null, guests?: number) {
-  const qs = new URLSearchParams();
-  if (start && end) {
-    qs.set("start", start);
-    qs.set("end", end);
-  }
-  if (guests) qs.set("numberOfGuests", String(guests));
-  const q = qs.toString();
-  return `${BOOKING_SITE}/listings/${id}${q ? `?${q}` : ""}`;
+  if (!start || !end) return `${BOOKING_SITE}/listings/${id}`;
+  const qs = new URLSearchParams({ start, end, numberOfGuests: String(guests || 1) });
+  return `${BOOKING_SITE}/checkout/${id}?${qs}`;
 }
 
 // ---------------------------------------------------------------- date helpers (local, YYYY-MM-DD)

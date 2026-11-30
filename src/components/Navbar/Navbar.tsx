@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { FaBars, FaTimes, FaAngleDown } from "react-icons/fa";
+import { prefetchStays } from "../lib/hostaway";
 
 const whiteLogo = "/assets/logo_white.webp";
 
@@ -281,7 +282,7 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
             </li>
 
             <li>
-              <button className={getNavLinkClasses(isStaysActive)} onClick={(e) => handleLinkClick(e, "stays")} aria-current={isStaysActive ? "page" : undefined}>Book a Stay</button>
+              <button className={getNavLinkClasses(isStaysActive)} onClick={(e) => handleLinkClick(e, "stays")} onPointerEnter={prefetchStays} onTouchStart={prefetchStays} onFocus={prefetchStays} aria-current={isStaysActive ? "page" : undefined}>Book a Stay</button>
             </li>
 
             <li className="relative w-full lg:w-auto" ref={landlordDropdownRef}>

@@ -13,6 +13,7 @@ import {
   formatShortDate,
   getCalendar,
   getListing,
+  getListingPreview,
   getQuote,
   isValidISO,
   listingPlace,
@@ -22,6 +23,7 @@ import {
 import AvailabilityCalendar from "./AvailabilityCalendar";
 import GuestStepper from "./GuestStepper";
 import { ErrorState, Facts } from "./StaysPage";
+import FadeImage from "./FadeImage";
 
 const AMENITIES_PREVIEW = 10;
 
@@ -30,7 +32,9 @@ export default function StayDetail() {
   const id = Number(idParam);
   const [params, setParams] = useSearchParams();
 
-  const [listing, setListing] = useState<Listing | null>(null);
+  // Paint straight away from the remembered list; full details replace it when they arrive.
+  const [listing, setListing] = useState<Listing | null>(() => getListingPreview(id));
+  const full = listing?.description !== undefined;
   const [days, setDays] = useState<CalendarDay[] | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [calError, setCalError] = useState(false);
@@ -178,7 +182,16 @@ export default function StayDetail() {
           <div className="min-w-0">
             <Facts listing={listing} className="border-b border-gray-200 pb-6 text-base" />
 
-            {listing.description && <Description text={listing.description} />}
+            {listing.description ? (
+              <Description text={listing.description} />
+            ) : !full ? (
+              <div className="space-y-3 py-8" aria-busy="true" aria-label="Loading description">
+                <div className="h-6 w-48 animate-pulse rounded bg-gray-200" />
+                {[92, 86, 90, 60].map((w) => (
+                  <div key={w} className="h-4 animate-pulse rounded bg-gray-100" style={{ width: `${w}%` }} />
+                ))}
+              </div>
+            ) : null}
 
             {listing.amenities.length > 0 && <Amenities items={listing.amenities} />}
 
@@ -233,7 +246,7 @@ export default function StayDetail() {
           {/* Booking panel */}
           <aside className="lg:sticky lg:top-24 lg:self-start" aria-label="Booking">
             <div className="rounded-2xl bg-white p-5 shadow-xl ring-1 ring-gray-200">
-              <PriceHeadline quote={quoteState.quote} estimate={estimate} nightly={listing.price} currency={currency} nights={nights} />
+              <PriceHeadline state={quoteState} estimate={estimate} nightly={listing.price} currency={currency} nights={nights} />
 
               <div className="mt-4 grid grid-cols-2 overflow-hidden rounded-xl border border-gray-300">
                 <DateBox label="Check-in" value={start} onClick={scrollToCalendar} />
@@ -268,7 +281,7 @@ export default function StayDetail() {
               )}
               <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-gray-500">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                You'll confirm your details and pay securely on booking.capitalstayuae.com. You won't be charged yet.
+                Next you'll add your details and pay securely on booking.capitalstayuae.com. You won't be charged until you confirm.
               </p>
             </div>
           </aside>
@@ -282,7 +295,13 @@ export default function StayDetail() {
             {start && end ? (
               <>
                 <p className="truncate text-base font-semibold text-gray-900">
-                  {quoteState.quote ? formatMoney(quoteState.quote.total, quoteState.quote.currency ?? currency) : estimate ? `≈ ${formatMoney(estimate, currency)}` : "Total at checkout"}
+                  {quoteState.quote
+                    ? formatMoney(quoteState.quote.total, quoteState.quote.currency ?? currency)
+                    : quoteState.loading
+                      ? "Getting total…"
+                      : estimate
+                        ? `≈ ${formatMoney(estimate, currency)}`
+                        : "Total at checkout"}
                 </p>
                 <p className="text-xs text-gray-600">
                   {formatShortDate(start)} – {formatShortDate(end)} · {nights} {nights === 1 ? "night" : "nights"}
@@ -339,13 +358,28 @@ function useQuote(id: number, start: string | null, end: string | null, guests: 
   return { quote: result.quote, loading: false, failed: !result.quote };
 }
 
-function PriceHeadline({ quote, estimate, nightly, currency, nights }: { quote: Quote | null; estimate: number | null; nightly: number | null; currency: string; nights: number }) {
-  if (nights && (quote || estimate)) {
-    const total = quote?.total ?? estimate!;
+function PriceHeadline({ state, estimate, nightly, currency, nights }: { state: QuoteState; estimate: number | null; nightly: number | null; currency: string; nights: number }) {
+  if (nights && state.loading) {
+    return (
+      <div className="flex h-8 items-center gap-2" aria-busy="true" aria-label="Getting your total">
+        <div className="h-7 w-32 animate-pulse rounded-lg bg-gray-200" />
+        <div className="h-4 w-24 animate-pulse rounded bg-gray-100" />
+      </div>
+    );
+  }
+  if (nights && state.quote) {
     return (
       <p className="text-gray-700">
-        <span className="text-2xl font-semibold text-gray-900">{formatMoney(total, quote?.currency ?? currency)}</span>{" "}
+        <span className="text-2xl font-semibold text-gray-900">{formatMoney(state.quote.total, state.quote.currency ?? currency)}</span>{" "}
         <span className="text-sm">total for {nights} {nights === 1 ? "night" : "nights"}</span>
+      </p>
+    );
+  }
+  if (nights && estimate) {
+    return (
+      <p className="text-gray-700">
+        <span className="text-2xl font-semibold text-gray-900">≈ {formatMoney(estimate, currency)}</span>{" "}
+        <span className="text-sm">for {nights} {nights === 1 ? "night" : "nights"}, before fees</span>
       </p>
     );
   }
@@ -481,7 +515,7 @@ function Gallery({ images, name }: { images: { url: string; caption: string | nu
         >
           {images.map((img, i) => (
             <button key={img.url} type="button" onClick={() => setViewer(i)} className="w-full shrink-0 snap-center" aria-label={`Open photo ${i + 1} of ${images.length}`}>
-              <img src={img.url} alt={alt(i)} loading={i === 0 ? "eager" : "lazy"} decoding="async" className="aspect-[4/3] w-full object-cover" />
+              <FadeImage src={img.url} alt={alt(i)} loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} className="aspect-[4/3] w-full bg-gray-100 object-cover" />
             </button>
           ))}
         </div>
@@ -500,7 +534,7 @@ function Gallery({ images, name }: { images: { url: string; caption: string | nu
             className={`group relative overflow-hidden bg-gray-100 ${i === 0 ? "col-span-2 row-span-2" : ""} ${images.length < 5 && i === 0 ? "col-span-4" : ""}`}
             aria-label={`Open photo ${i + 1} of ${images.length}`}
           >
-            <img src={img.url} alt={alt(i)} loading={i === 0 ? "eager" : "lazy"} decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:brightness-90" />
+            <FadeImage src={img.url} alt={alt(i)} loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} className="h-full w-full object-cover group-hover:brightness-90" />
           </button>
         ))}
         {images.length > 1 && (
