@@ -79,24 +79,22 @@ const CookieConsentBanner: React.FC = () => {
     <div
       role="region"
       aria-label="Cookie consent"
-      className="fixed inset-x-3 bottom-3 z-[1150] mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border border-white/10 bg-slate-900/95 p-4 text-white shadow-2xl backdrop-blur-md sm:flex-row sm:items-center sm:gap-6 sm:px-6"
-      style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+      className="fixed inset-x-3 z-[1150] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-white/10 bg-slate-900/95 py-2 pl-4 pr-2 text-white shadow-xl backdrop-blur-md"
+      style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
-      <p className="m-0 text-[13px] leading-snug text-white/85 sm:flex-1">
-        We use cookies for analytics to improve your experience.
-      </p>
-      <div className="flex shrink-0 gap-2">
+      <p className="m-0 min-w-0 flex-1 text-[12.5px] leading-snug text-white/80">We use cookies for analytics.</p>
+      <div className="flex shrink-0 gap-1.5">
         <button
           type="button"
           onClick={handleDecline}
-          className="flex-1 rounded-full border border-white/30 px-5 py-2 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex-none"
+          className="h-9 rounded-full border border-white/25 px-3.5 text-xs font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           Decline
         </button>
         <button
           type="button"
           onClick={handleAccept}
-          className="flex-1 rounded-full bg-white px-5 py-2 text-sm font-semibold text-slate-900 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 sm:flex-none"
+          className="h-9 rounded-full bg-white px-3.5 text-xs font-semibold text-slate-900 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900"
         >
           Accept
         </button>
