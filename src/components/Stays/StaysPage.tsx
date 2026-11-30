@@ -309,13 +309,12 @@ function StayCard({ listing: l, href, eager }: { listing: Listing; href: string;
   const place = l.area && l.area !== l.city ? l.area : l.city;
   // Full-size first photo: Hostaway's thumbnail is too small and looks blurry on retina screens.
   const img = l.images[0]?.url ?? l.thumbnail;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const facts = [
-    l.guests ? `${l.guests} guests` : null,
-    l.bedrooms === 0 ? "Studio" : l.bedrooms ? `${l.bedrooms} bd` : null,
-    l.bathrooms ? `${l.bathrooms} ba` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    l.guests ? plural(l.guests, "guest", "guests") : null,
+    l.bedrooms === 0 ? "Studio" : l.bedrooms ? plural(l.bedrooms, "bedroom", "bedrooms") : null,
+    l.bathrooms ? plural(l.bathrooms, "bath", "baths") : null,
+  ].filter(Boolean) as string[];
   return (
     <Link
       to={href}
@@ -343,9 +342,18 @@ function StayCard({ listing: l, href, eager }: { listing: Listing; href: string;
         ) : null}
       </div>
       <div className="px-0.5 pt-2.5 sm:pt-3">
-        {place && <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 sm:text-xs">{place}</p>}
-        <h3 className="mt-0.5 line-clamp-2 text-[14px] font-semibold leading-snug text-gray-900 sm:font-display sm:text-xl">{listingTitle(l.name)}</h3>
-        {facts && <p className="mt-1 truncate text-xs text-gray-500 sm:text-sm">{facts}</p>}
+        {place && <p className="text-[10.5px] font-semibold uppercase leading-tight tracking-[0.06em] text-gray-500 sm:text-xs">{place}</p>}
+        <h3 className="mt-1 text-[13px] font-semibold leading-[1.3] text-gray-900 [overflow-wrap:anywhere] sm:font-display sm:text-xl sm:leading-snug">{listingTitle(l.name)}</h3>
+        {facts.length > 0 && (
+          <p className="mt-1 text-[11.5px] leading-snug text-gray-500 sm:text-sm">
+            {facts.map((f, i) => (
+              <span key={f} className="whitespace-nowrap">
+                {i > 0 && " · "}
+                {f}
+              </span>
+            ))}
+          </p>
+        )}
         {l.price ? (
           <p className="mt-1.5 text-[13px] text-gray-600 sm:text-sm">
             <span className="font-semibold text-gray-900">{formatMoney(Math.round(l.price), l.currency)}</span> / night
