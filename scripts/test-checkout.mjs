@@ -221,7 +221,27 @@ try {
   report.listingLink = await inspectBookingPage(page, "2-booking-listing-page", `${BOOKING}/listings/${ID}?${qs}`);
   report.checkoutLink = await inspectBookingPage(page, "3-booking-checkout-direct", `${BOOKING}/checkout/${ID}?${qs}`);
 
-  // 4. Verdict
+  // 4. Do our prices match the booking site's checkout?
+  const total = (text) => {
+    const m = (text || "").match(/Total\s*\n?\s*(?:AED|د\.إ)\s*([\d,]+(?:\.\d+)?)/i);
+    return m ? Number(m[1].replace(/,/g, "")) : null;
+  };
+  const checkoutText = await page.locator("body").innerText().catch(() => "");
+  const theirs = total(checkoutText);
+  const ourTotal = report.quote?.total ?? null;
+  if (theirs !== null && ourTotal !== null) {
+    const diff = Math.abs(theirs - ourTotal);
+    log(
+      "Our total matches the checkout total",
+      diff < 1,
+      `our site: AED ${ourTotal}\ncheckout: AED ${theirs}\n${diff < 1 ? "match" : `difference AED ${diff.toFixed(2)} (${((theirs / ourTotal - 1) * 100).toFixed(2)}%): send this to Claude`}`
+    );
+    report.priceMatch = { ours: ourTotal, theirs, diff };
+  } else {
+    log("Our total matches the checkout total", null, `couldn't read both totals (ours: ${ourTotal}, checkout: ${theirs})`);
+  }
+
+  // 5. Verdict
   const l = report.listingLink.ok;
   const c = report.checkoutLink.ok && !report.checkoutLink.finalUrl.includes("/listings/");
   const verdict = c

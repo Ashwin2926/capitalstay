@@ -85,7 +85,7 @@ function cached<T>(key: string, fn: () => Promise<T>): Promise<T> {
 
 // Last good list is kept on the visitor's device so returning visitors see homes instantly
 // while a fresh copy loads in the background.
-const LS_KEY = "cs_stays_v1";
+const LS_KEY = "cs_stays_v2"; // bump with the proxy's CACHE_VERSION
 const LS_MAX_AGE = 7 * 86400000;
 
 export function getCachedListings(): Listing[] | null {
@@ -144,16 +144,15 @@ export function prefetchStay(id: number) {
   getCalendar(id, today, addDays(today, 365)).catch(() => {});
 }
 
-/** Hostaway booking-engine page for this listing, pre-filled with dates and guests. */
+/**
+ * Hostaway checkout for this listing, pre-filled with dates and guests (verified 30 Nov 2026:
+ * /checkout/{id}?start&end&numberOfGuests opens "Finalize your booking" with them). Without dates
+ * it falls back to the listing page so the guest can pick them there.
+ */
 export function bookingUrl(id: number, start?: string | null, end?: string | null, guests?: number) {
-  const qs = new URLSearchParams();
-  if (start && end) {
-    qs.set("start", start);
-    qs.set("end", end);
-  }
-  if (guests) qs.set("numberOfGuests", String(guests));
-  const q = qs.toString();
-  return `${BOOKING_SITE}/listings/${id}${q ? `?${q}` : ""}`;
+  if (!start || !end) return `${BOOKING_SITE}/listings/${id}`;
+  const qs = new URLSearchParams({ start, end, numberOfGuests: String(guests || 1) });
+  return `${BOOKING_SITE}/checkout/${id}?${qs}`;
 }
 
 // ---------------------------------------------------------------- date helpers (local, YYYY-MM-DD)

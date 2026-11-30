@@ -21,6 +21,12 @@ const STALE_LISTINGS = 604800; // keep serving the last good copy for up to 7 da
 const TTL_CALENDAR  = 300;   // 5 min
 const TTL_QUOTE     = 300;   // 5 min
 const TTL_TOKEN     = 86400 * 30; // Hostaway tokens last much longer; refresh monthly or on 401
+// Prices must match booking.capitalstayuae.com, which sells on Hostaway's booking-engine
+// channel with a nightly markup (5% measured on 30 Nov 2026: 805 -> 845.25 per night).
+// Override in hostaway-config.php with 'booking_channel_id' / 'nightly_markup_percent'.
+const DEFAULT_BOOKING_CHANNEL_ID = 2013;
+const DEFAULT_NIGHTLY_MARKUP     = 5.0;
+const CACHE_VERSION = 'v2';   // bump when the shape or pricing of cached data changes
 const RATE_LIMIT    = 60;    // uncached Hostaway calls per IP...
 const RATE_WINDOW   = 600;   // ...per 10 minutes
 
@@ -250,6 +256,14 @@ function hostaway(string $method, string $path, array $query = [], ?array $json 
 
 // ---------------------------------------------------------------- shaping
 
+/** Nightly prices shown before a live quote (listing "from" price, calendar) get the booking-engine markup. */
+function nightly(mixed $v): int|float|null
+{
+    if (!is_numeric($v)) return null;
+    $pct = (float)(load_config()['nightly_markup_percent'] ?? DEFAULT_NIGHTLY_MARKUP);
+    return round(($v + 0) * (1 + $pct / 100), 2);
+}
+
 function str_or_null(mixed $v): ?string
 {
     $v = is_string($v) ? trim($v) : '';
@@ -280,7 +294,7 @@ function shape_listing(array $l, bool $full): array
         'bedrooms' => num_or_null($l['bedroomsNumber'] ?? null),
         'bathrooms' => num_or_null($l['bathroomsNumber'] ?? null),
         'beds' => num_or_null($l['bedsNumber'] ?? null),
-        'price' => num_or_null($l['price'] ?? null),
+        'price' => nightly($l['price'] ?? null),
         'currency' => str_or_null($l['currencyCode'] ?? null) ?? 'AED',
         'rating' => num_or_null($l['averageReviewRating'] ?? null),
         'minNights' => num_or_null($l['minNights'] ?? null),
@@ -371,7 +385,7 @@ if (!$config['_valid'] || !has_real_value($config['account_id']) || !has_real_va
 
 switch ($action) {
     case 'listings': {
-        serve_cached('listings', TTL_LISTINGS, STALE_LISTINGS, function () {
+        serve_cached('listings:' . CACHE_VERSION, TTL_LISTINGS, STALE_LISTINGS, function () {
             $all = [];
             for ($offset = 0; $offset < 1000; $offset += 100) {
                 $page = hostaway('GET', '/listings', ['limit' => 100, 'offset' => $offset, 'includeResources' => 1]);
@@ -380,7 +394,7 @@ switch ($action) {
                     if (!is_array($l) || !isset($l['id'])) continue;
                     $all[] = shape_listing($l, false);
                     // The same response holds the full details, so warm each property page too.
-                    cache_set('listing:' . (int)$l['id'], shape_listing($l, true));
+                    cache_set('listing:' . CACHE_VERSION . ':' . (int)$l['id'], shape_listing($l, true));
                 }
                 if (count($rows) < 100) break;
             }
@@ -390,7 +404,7 @@ switch ($action) {
 
     case 'listing': {
         $id = param_id();
-        serve_cached("listing:$id", TTL_LISTINGS, STALE_LISTINGS, function () use ($id) {
+        serve_cached('listing:' . CACHE_VERSION . ":$id", TTL_LISTINGS, STALE_LISTINGS, function () use ($id) {
             $data = hostaway('GET', "/listings/$id", ['includeResources' => 1]);
             if (!is_array($data['result'] ?? null) || !isset($data['result']['id'])) fail(404, 'not_found', 'Property not found.');
             return shape_listing($data['result'], true);
@@ -400,13 +414,13 @@ switch ($action) {
     case 'calendar': {
         $id = param_id();
         [$start, $end] = param_range(400);
-        $key = "calendar:$id:$start:$end";
+        $key = 'calendar:' . CACHE_VERSION . ":$id:$start:$end";
         if (($cached = cache_get($key, TTL_CALENDAR)) === null) {
             $data = hostaway('GET', "/listings/$id/calendar", ['startDate' => $start, 'endDate' => $end]);
             $cached = array_values(array_map(fn($d) => [
                 'date' => (string)($d['date'] ?? ''),
                 'available' => (bool)($d['isAvailable'] ?? false),
-                'price' => num_or_null($d['price'] ?? null),
+                'price' => nightly($d['price'] ?? null),
                 'minStay' => num_or_null($d['minimumStay'] ?? null),
                 'noArrival' => (bool)($d['closedOnArrival'] ?? false),
                 'noDeparture' => (bool)($d['closedOnDeparture'] ?? false),
@@ -421,12 +435,14 @@ switch ($action) {
         [$start, $end] = param_range(90);
         $guests = (int)($_GET['guests'] ?? 1);
         if ($guests < 1 || $guests > 30) fail(400, 'bad_guests', 'Invalid number of guests.');
-        $key = "quote:$id:$start:$end:$guests";
+        $key = 'quote:' . CACHE_VERSION . ":$id:$start:$end:$guests";
         if (($cached = cache_get($key, TTL_QUOTE)) === null) {
             $data = hostaway('POST', "/listings/$id/calendar/priceDetails", [], [
                 'startingDate' => $start,
                 'endingDate' => $end,
                 'numberOfGuests' => $guests,
+                // Same channel as the booking site, so markups and fees match its checkout.
+                'channelId' => (int)($config['booking_channel_id'] ?? DEFAULT_BOOKING_CHANNEL_ID),
             ]);
             $r = $data['result'] ?? [];
             $r = is_array($r['price'] ?? null) ? $r['price'] : $r;

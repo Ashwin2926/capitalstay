@@ -246,7 +246,7 @@ export default function StayDetail() {
           {/* Booking panel */}
           <aside className="lg:sticky lg:top-24 lg:self-start" aria-label="Booking">
             <div className="rounded-2xl bg-white p-5 shadow-xl ring-1 ring-gray-200">
-              <PriceHeadline quote={quoteState.quote} estimate={estimate} nightly={listing.price} currency={currency} nights={nights} />
+              <PriceHeadline state={quoteState} estimate={estimate} nightly={listing.price} currency={currency} nights={nights} />
 
               <div className="mt-4 grid grid-cols-2 overflow-hidden rounded-xl border border-gray-300">
                 <DateBox label="Check-in" value={start} onClick={scrollToCalendar} />
@@ -281,7 +281,7 @@ export default function StayDetail() {
               )}
               <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-gray-500">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-                You'll confirm your details and pay securely on booking.capitalstayuae.com. You won't be charged yet.
+                Next you'll add your details and pay securely on booking.capitalstayuae.com. You won't be charged until you confirm.
               </p>
             </div>
           </aside>
@@ -295,7 +295,13 @@ export default function StayDetail() {
             {start && end ? (
               <>
                 <p className="truncate text-base font-semibold text-gray-900">
-                  {quoteState.quote ? formatMoney(quoteState.quote.total, quoteState.quote.currency ?? currency) : estimate ? `≈ ${formatMoney(estimate, currency)}` : "Total at checkout"}
+                  {quoteState.quote
+                    ? formatMoney(quoteState.quote.total, quoteState.quote.currency ?? currency)
+                    : quoteState.loading
+                      ? "Getting total…"
+                      : estimate
+                        ? `≈ ${formatMoney(estimate, currency)}`
+                        : "Total at checkout"}
                 </p>
                 <p className="text-xs text-gray-600">
                   {formatShortDate(start)} – {formatShortDate(end)} · {nights} {nights === 1 ? "night" : "nights"}
@@ -352,13 +358,28 @@ function useQuote(id: number, start: string | null, end: string | null, guests: 
   return { quote: result.quote, loading: false, failed: !result.quote };
 }
 
-function PriceHeadline({ quote, estimate, nightly, currency, nights }: { quote: Quote | null; estimate: number | null; nightly: number | null; currency: string; nights: number }) {
-  if (nights && (quote || estimate)) {
-    const total = quote?.total ?? estimate!;
+function PriceHeadline({ state, estimate, nightly, currency, nights }: { state: QuoteState; estimate: number | null; nightly: number | null; currency: string; nights: number }) {
+  if (nights && state.loading) {
+    return (
+      <div className="flex h-8 items-center gap-2" aria-busy="true" aria-label="Getting your total">
+        <div className="h-7 w-32 animate-pulse rounded-lg bg-gray-200" />
+        <div className="h-4 w-24 animate-pulse rounded bg-gray-100" />
+      </div>
+    );
+  }
+  if (nights && state.quote) {
     return (
       <p className="text-gray-700">
-        <span className="text-2xl font-semibold text-gray-900">{formatMoney(total, quote?.currency ?? currency)}</span>{" "}
+        <span className="text-2xl font-semibold text-gray-900">{formatMoney(state.quote.total, state.quote.currency ?? currency)}</span>{" "}
         <span className="text-sm">total for {nights} {nights === 1 ? "night" : "nights"}</span>
+      </p>
+    );
+  }
+  if (nights && estimate) {
+    return (
+      <p className="text-gray-700">
+        <span className="text-2xl font-semibold text-gray-900">≈ {formatMoney(estimate, currency)}</span>{" "}
+        <span className="text-sm">for {nights} {nights === 1 ? "night" : "nights"}, before fees</span>
       </p>
     );
   }
