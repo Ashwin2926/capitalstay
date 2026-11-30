@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { BedDouble, Bath, Users, Search, MapPin, Star, SlidersHorizontal, RefreshCw, ChevronDown } from "lucide-react";
+import { BedDouble, Bath, Users, Search, Star, SlidersHorizontal, RefreshCw, ChevronDown } from "lucide-react";
 import PageHeader from "../Pageheader/PageHeader";
 import { useSeo } from "../../hooks/useSeo";
-import { BOOKING_SITE, type Listing, formatMoney, formatShortDate, getCachedListings, getListings, isValidISO, listingPlace, prefetchStay } from "../lib/hostaway";
+import { BOOKING_SITE, type Listing, formatMoney, formatShortDate, getCachedListings, getListings, isValidISO, listingTitle, prefetchStay } from "../lib/hostaway";
 import FadeImage from "./FadeImage";
 import SearchSheet, { Chip, type SheetSection } from "./SearchSheet";
 import { type StayFilters, filterListings } from "./filters";
@@ -210,7 +210,7 @@ export default function StaysPage() {
               }}
             />
           ) : !listings ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Loading homes">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-6 lg:grid-cols-3" aria-busy="true" aria-label="Loading homes">
               {Array.from({ length: 6 }, (_, i) => (
                 <CardSkeleton key={i} />
               ))}
@@ -265,7 +265,7 @@ export default function StaysPage() {
                   </button>
                 </div>
               ) : (
-                <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-6 lg:grid-cols-3">
                   {results.map((l, i) => (
                     <li key={l.id}>
                       <StayCard listing={l} href={`/stays/${l.id}${linkQs}`} eager={i < 3} />
@@ -305,52 +305,52 @@ const Divider = () => <span className="h-8 w-px shrink-0 bg-gray-200" aria-hidde
 // ---------------------------------------------------------------- pieces
 
 function StayCard({ listing: l, href, eager }: { listing: Listing; href: string; eager: boolean }) {
-  const place = listingPlace(l);
-  const img = l.thumbnail ?? l.images[0]?.url;
+  // Most specific place only ("Dubai Marina", not "Dubai, Dubai Marina"); the detail page shows both.
+  const place = l.area && l.area !== l.city ? l.area : l.city;
+  // Full-size first photo: Hostaway's thumbnail is too small and looks blurry on retina screens.
+  const img = l.images[0]?.url ?? l.thumbnail;
+  const facts = [
+    l.guests ? `${l.guests} guests` : null,
+    l.bedrooms === 0 ? "Studio" : l.bedrooms ? `${l.bedrooms} bd` : null,
+    l.bathrooms ? `${l.bathrooms} ba` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Link
       to={href}
       onPointerEnter={() => prefetchStay(l.id)}
       onTouchStart={() => prefetchStay(l.id)}
       onFocus={() => prefetchStay(l.id)}
-      className="group block h-full overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-200 transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-brand-600 no-underline"
+      className="group block h-full rounded-2xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-4"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-gray-100 to-gray-200">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-gradient-to-br from-gray-100 to-gray-200 shadow-sm sm:aspect-[4/3]">
         {img && (
           <FadeImage
             src={img}
             alt=""
             loading={eager ? "eager" : "lazy"}
             fetchPriority={eager ? "high" : "auto"}
+            sizes="(min-width: 1024px) 33vw, 50vw"
             className="h-full w-full object-cover group-hover:scale-[1.03] [transition-property:opacity,transform]"
           />
         )}
         {l.rating ? (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-gray-900 shadow">
-            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden />
+          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-gray-900 shadow-sm sm:left-3 sm:top-3 sm:text-xs">
+            <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />
             {(l.rating > 5 ? l.rating / 2 : l.rating).toFixed(1)}
           </span>
         ) : null}
       </div>
-      <div className="p-4">
-        <h3 className="font-display text-xl font-semibold leading-snug text-gray-900 line-clamp-2">{l.name}</h3>
-        {place && (
-          <p className="mt-1 flex items-center gap-1 text-sm text-gray-500">
-            <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            {place}
+      <div className="px-0.5 pt-2.5 sm:pt-3">
+        {place && <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 sm:text-xs">{place}</p>}
+        <h3 className="mt-0.5 line-clamp-2 text-[14px] font-semibold leading-snug text-gray-900 sm:font-display sm:text-xl">{listingTitle(l.name)}</h3>
+        {facts && <p className="mt-1 truncate text-xs text-gray-500 sm:text-sm">{facts}</p>}
+        {l.price ? (
+          <p className="mt-1.5 text-[13px] text-gray-600 sm:text-sm">
+            <span className="font-semibold text-gray-900">{formatMoney(Math.round(l.price), l.currency)}</span> / night
           </p>
-        )}
-        <Facts listing={l} className="mt-3" />
-        <div className="mt-4 flex items-end justify-between border-t border-gray-100 pt-3">
-          {l.price ? (
-            <p className="text-sm text-gray-600">
-              From <span className="text-lg font-semibold text-gray-900">{formatMoney(l.price, l.currency)}</span> / night
-            </p>
-          ) : (
-            <p className="text-sm text-gray-600">See prices</p>
-          )}
-          <span className="text-sm font-semibold text-brand-700 group-hover:underline underline-offset-4">View</span>
-        </div>
+        ) : null}
       </div>
     </Link>
   );
@@ -376,12 +376,12 @@ export function Facts({ listing: l, className = "" }: { listing: Listing; classN
 
 function CardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-gray-200">
-      <div className="aspect-[4/3] animate-pulse bg-gray-200" />
-      <div className="space-y-3 p-4">
-        <div className="h-5 w-3/4 animate-pulse rounded bg-gray-200" />
-        <div className="h-4 w-1/2 animate-pulse rounded bg-gray-100" />
-        <div className="h-4 w-2/3 animate-pulse rounded bg-gray-100" />
+    <div>
+      <div className="aspect-[4/5] animate-pulse rounded-2xl bg-gray-200 sm:aspect-[4/3]" />
+      <div className="space-y-2 px-0.5 pt-3">
+        <div className="h-3 w-1/3 animate-pulse rounded bg-gray-100" />
+        <div className="h-4 w-4/5 animate-pulse rounded bg-gray-200" />
+        <div className="h-3 w-1/2 animate-pulse rounded bg-gray-100" />
       </div>
     </div>
   );
