@@ -17,6 +17,7 @@ import {
   getQuote,
   isValidISO,
   listingPlace,
+  listingTitle,
   nightsBetween,
   toISO,
 } from "../lib/hostaway";
@@ -99,7 +100,7 @@ export default function StayDetail() {
   }, [listing, guests, setQuery]);
 
   useSeo({
-    title: listing ? `${listing.name}${listing.city ? `, ${listing.city}` : ""}` : "Holiday Home",
+    title: listing ? `${listingTitle(listing.name)}${listing.city ? `, ${listing.city}` : ""}` : "Holiday Home",
     description: listing?.description?.slice(0, 155) ?? "Check live availability and book this Capital Stay holiday home.",
     image: listing?.thumbnail ?? undefined,
   });
@@ -160,7 +161,7 @@ export default function StayDetail() {
         </Link>
 
         <header className="mt-3 mb-5">
-          <h1 className="font-display text-3xl font-semibold leading-tight text-gray-900 md:text-4xl">{listing.name}</h1>
+          <h1 className="font-display text-3xl font-semibold leading-tight text-gray-900 md:text-4xl">{listingTitle(listing.name)}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
             {place && (
               <span className="inline-flex items-center gap-1">

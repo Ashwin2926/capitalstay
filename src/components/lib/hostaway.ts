@@ -200,3 +200,15 @@ export const formatHour = (h: number) => {
 
 export const listingPlace = (l: Pick<Listing, "city" | "area">) =>
   [l.city, l.area && l.area !== l.city ? l.area : null].filter(Boolean).join(", ");
+
+/** Display name without the repeated brand prefix: "Capital Stay | 2 Bed Apt | The Address" -> "2 Bed Apt · The Address". */
+export function listingTitle(name: string) {
+  const cleaned = name
+    .replace(/^\s*capital\s*stay\s*[|\-–—:·]\s*/i, "")
+    .split(/\s*\|\s*/)
+    .filter(Boolean)
+    .join(" · ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return cleaned || name;
+}

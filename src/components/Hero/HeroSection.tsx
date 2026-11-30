@@ -303,6 +303,16 @@ export default function HeroSection() {
       </motion.div>
 
       <div className="content-container">
+        {/* Phones: one quiet trust cue above the headline (desktop shows it top-right) */}
+        <motion.span
+          className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-md md:hidden"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+        >
+          <ShieldCheck size={14} className="text-blue-300" aria-hidden="true" />
+          DTCM licensed holiday homes
+        </motion.span>
+
         <motion.p
           className="eyebrow"
           initial={{ opacity: 0, y: 10 }}
