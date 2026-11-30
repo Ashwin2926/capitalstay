@@ -9,18 +9,31 @@ type Props = {
   onChange: (start: string | null, end: string | null) => void;
   currency: string;
   defaultMinStay?: number | null;
+  /** Hide the booked/price legend (used as a plain date picker in search). */
+  plain?: boolean;
+  /** Always show a single month (e.g. inside a narrow panel). */
+  singleMonth?: boolean;
 };
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
-export default function AvailabilityCalendar({ days, start, end, onChange, currency, defaultMinStay }: Props) {
+export default function AvailabilityCalendar({ days, start, end, onChange, currency, defaultMinStay, plain, singleMonth }: Props) {
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const today = toISO(new Date());
   const first = days[0]?.date ?? today;
   const last = days[days.length - 1]?.date ?? today;
 
   const monthKey = (s: string) => s.slice(0, 7);
-  const [month, setMonth] = useState(() => monthKey(start ?? first));
+  // Open on the chosen check-in's month; otherwise skip the current month when under a week of it is left.
+  const [month, setMonth] = useState(() => {
+    if (start) return monthKey(start);
+    const from = first > today ? first : today;
+    const d = fromISO(from);
+    const left = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
+    if (left >= 7) return monthKey(from);
+    const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    return toISO(next).slice(0, 7) <= monthKey(last) ? toISO(next).slice(0, 7) : monthKey(from);
+  });
   const shiftMonth = (m: string, n: number) => {
     const d = fromISO(`${m}-01`);
     d.setMonth(d.getMonth() + n);
@@ -82,12 +95,12 @@ export default function AvailabilityCalendar({ days, start, end, onChange, curre
         </div>
       </div>
 
-      <div className="grid gap-8 md:grid-cols-2">
+      <div className={`grid gap-8 ${singleMonth ? "" : "md:grid-cols-2"}`}>
         {[month, shiftMonth(month, 1)].map((m, i) => (
           <Month
             key={m}
             month={m}
-            className={i === 1 ? "hidden md:block" : ""}
+            className={i === 1 ? (singleMonth ? "hidden" : "hidden md:block") : ""}
             render={(s) => {
               const d = byDate.get(s);
               const past = s < today;
@@ -134,7 +147,7 @@ export default function AvailabilityCalendar({ days, start, end, onChange, curre
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500">
-        <span className="inline-flex items-center gap-3">
+        <span className={`inline-flex items-center gap-3 ${plain ? "invisible" : ""}`}>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-full bg-slate-900" aria-hidden /> Selected
           </span>

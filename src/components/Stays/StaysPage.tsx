@@ -1,28 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { BedDouble, Bath, Users, Search, MapPin, Star, SlidersHorizontal, X, RefreshCw } from "lucide-react";
+import { BedDouble, Bath, Users, Search, MapPin, Star, SlidersHorizontal, RefreshCw, ChevronDown } from "lucide-react";
 import PageHeader from "../Pageheader/PageHeader";
 import { useSeo } from "../../hooks/useSeo";
-import {
-  BOOKING_SITE,
-  type Listing,
-  addDays,
-  formatMoney,
-  getListings,
-  isValidISO,
-  listingPlace,
-  toISO,
-} from "../lib/hostaway";
-import GuestStepper from "./GuestStepper";
+import { BOOKING_SITE, type Listing, formatMoney, formatShortDate, getListings, isValidISO, listingPlace } from "../lib/hostaway";
+import SearchSheet, { Chip, type SheetSection } from "./SearchSheet";
+import { type StayFilters, filterListings } from "./filters";
 
 type Sort = "recommended" | "price-asc" | "price-desc" | "guests";
-const BEDROOM_OPTIONS = [
-  { value: "", label: "Any" },
-  { value: "0", label: "Studio" },
-  { value: "1", label: "1" },
-  { value: "2", label: "2" },
-  { value: "3", label: "3+" },
-];
+const SORT_LABELS: Record<Sort, string> = {
+  recommended: "Recommended",
+  "price-asc": "Price: low to high",
+  "price-desc": "Price: high to low",
+  guests: "Most guests",
+};
 
 export default function StaysPage() {
   useSeo({
@@ -36,7 +27,7 @@ export default function StaysPage() {
   const [listings, setListings] = useState<Listing[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sheet, setSheet] = useState<SheetSection | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -49,18 +40,21 @@ export default function StaysPage() {
   }, [attempt]);
 
   // Filters live in the URL so results can be shared and survive the back button.
-  const q = params.get("q") ?? "";
-  const city = params.get("city") ?? "";
-  const bedrooms = params.get("bedrooms") ?? "";
-  const guests = Math.max(1, Number(params.get("guests")) || 1);
-  const sort = (params.get("sort") as Sort) || "recommended";
   const start = isValidISO(params.get("start")) ? params.get("start")! : "";
-  const end = isValidISO(params.get("end")) && start && params.get("end")! > start ? params.get("end")! : "";
+  const filters: StayFilters = {
+    q: params.get("q") ?? "",
+    city: params.get("city") ?? "",
+    bedrooms: params.get("bedrooms") ?? "",
+    guests: Math.max(1, Number(params.get("guests")) || 1),
+    start,
+    end: start && isValidISO(params.get("end")) && params.get("end")! > start ? params.get("end")! : "",
+  };
+  const sort = (params.get("sort") as Sort) in SORT_LABELS ? (params.get("sort") as Sort) : "recommended";
 
-  const update = (patch: Record<string, string | number | null>) => {
+  const update = (patch: Partial<StayFilters> & { sort?: Sort }) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) {
-      if (v === null || v === "" || (k === "guests" && v === 1) || (k === "sort" && v === "recommended")) next.delete(k);
+      if (v === "" || v === null || (k === "guests" && v === 1) || (k === "sort" && v === "recommended")) next.delete(k);
       else next.set(k, String(v));
     }
     setParams(next, { replace: true });
@@ -74,135 +68,136 @@ export default function StaysPage() {
 
   const results = useMemo(() => {
     if (!listings) return [];
-    const needle = q.trim().toLowerCase();
-    const out = listings.filter((l) => {
-      if (needle && ![l.name, l.city, l.area].some((s) => s?.toLowerCase().includes(needle))) return false;
-      if (city && l.city !== city) return false;
-      if (guests > 1 && (l.guests ?? 0) < guests) return false;
-      if (bedrooms !== "") {
-        const b = l.bedrooms ?? 0;
-        if (bedrooms === "3" ? b < 3 : b !== Number(bedrooms)) return false;
-      }
-      return true;
-    });
+    const out = filterListings(listings, filters);
     const price = (l: Listing) => l.price ?? Infinity;
     if (sort === "price-asc") out.sort((a, b) => price(a) - price(b));
     if (sort === "price-desc") out.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
     if (sort === "guests") out.sort((a, b) => (b.guests ?? 0) - (a.guests ?? 0));
     return out;
-  }, [listings, q, city, guests, bedrooms, sort]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listings, params]);
 
-  const activeFilters = [city, bedrooms, guests > 1 ? "g" : ""].filter(Boolean).length;
-  const today = toISO(new Date());
+  const closeSheet = useCallback(() => setSheet(null), []);
+  const applySheet = (f: StayFilters) => {
+    update({ ...f, sort });
+    setSheet(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const whereLabel = filters.q.trim() || filters.city || "Anywhere";
+  const whenLabel = filters.start && filters.end ? `${formatShortDate(filters.start)} – ${formatShortDate(filters.end)}` : "Any dates";
+  const whoLabel = filters.guests > 1 ? `${filters.guests} guests` : "Add guests";
+  const extraFilters = (filters.bedrooms ? 1 : 0) + (filters.guests > 1 ? 1 : 0);
+  const hasAny = !!(filters.q || filters.city || filters.bedrooms || filters.guests > 1 || filters.start);
+
   const linkParams = new URLSearchParams();
-  if (start && end) {
-    linkParams.set("start", start);
-    linkParams.set("end", end);
+  if (filters.start && filters.end) {
+    linkParams.set("start", filters.start);
+    linkParams.set("end", filters.end);
   }
-  if (guests > 1) linkParams.set("guests", String(guests));
+  if (filters.guests > 1) linkParams.set("guests", String(filters.guests));
   const linkQs = linkParams.toString() ? `?${linkParams}` : "";
 
   return (
     <>
-      <PageHeader
-        title="Book a Stay"
-        description="Live availability and prices for every Capital Stay home. Choose your dates, see the full price, then book securely."
-        backgroundImage="../assets/dining.webp"
-        breadcrumbs={[
-          { name: "Home", href: "/" },
-          { name: "Book a Stay", href: "" },
-        ]}
-      />
+      {/* Desktop keeps the photo header; phones get a compact app-style title */}
+      <div className="hidden md:block">
+        <PageHeader
+          title="Book a Stay"
+          description="Live availability and prices for every Capital Stay home. Choose your dates, see the full price, then book securely."
+          backgroundImage="../assets/dining.webp"
+          breadcrumbs={[
+            { name: "Home", href: "/" },
+            { name: "Book a Stay", href: "" },
+          ]}
+        />
+      </div>
+      <div className="bg-white px-4 pb-1 pt-20 md:hidden">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Capital Stay</p>
+        <h1 className="mt-1 font-display text-[2rem] font-semibold leading-none text-gray-900">Book a Stay</h1>
+      </div>
 
-      <section className="bg-gray-50 pb-16 md:pb-24">
-        {/* Search bar */}
-        <div className="md:sticky md:top-16 z-30 bg-white/95 backdrop-blur border-b border-gray-200 shadow-sm">
+      <section className="min-h-[60vh] bg-gray-50 pb-16 md:pb-24">
+        {/* Search */}
+        <div className="sticky top-16 z-30 bg-white/90 backdrop-blur-xl md:border-b md:border-gray-200/80">
           <div className="container mx-auto max-w-6xl px-4 py-3">
-            <div className="flex flex-wrap items-end gap-2 md:gap-3">
-              <label className="relative flex-1 min-w-0 md:min-w-[12rem]">
-                <span className="sr-only">Search by name or area</span>
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden />
-                <input
-                  type="search"
-                  value={q}
-                  onChange={(e) => update({ q: e.target.value })}
-                  placeholder="Search by name or area"
-                  className="w-full h-11 rounded-xl border border-gray-300 bg-white pl-9 pr-3 text-[0.95rem] text-gray-900 placeholder:text-gray-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none"
-                />
-              </label>
-
-              <div className="order-last grid w-full grid-cols-2 gap-2 sm:order-none sm:w-auto">
-                <DateField label="Check-in" value={start} min={today} onChange={(v) => update({ start: v, end: end && v && end <= v ? null : end })} />
-                <DateField
-                  label="Check-out"
-                  value={end}
-                  min={start ? addDays(start, 1) : addDays(today, 1)}
-                  onChange={(v) => update({ end: v })}
-                  disabled={!start}
-                />
-              </div>
-
+            {/* Phone: one pill + filter button */}
+            <div className="flex items-center gap-2 md:hidden">
               <button
                 type="button"
-                onClick={() => setFiltersOpen((o) => !o)}
-                aria-expanded={filtersOpen}
-                aria-controls="stay-filters"
-                className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 sm:px-4 text-sm font-medium text-gray-800 hover:border-gray-400 transition-colors"
+                onClick={() => setSheet("where")}
+                className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-full bg-white pl-4 pr-3 text-left shadow-[0_2px_14px_rgba(15,23,42,0.12)] ring-1 ring-gray-900/5 active:scale-[0.99] transition-transform"
               >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden />
-                <span className="sr-only sm:not-sr-only">Filters</span>
-                {activeFilters > 0 && (
-                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-slate-900 px-1.5 text-[0.7rem] font-semibold text-white">
-                    {activeFilters}
+                <Search className="h-5 w-5 shrink-0 text-gray-900" aria-hidden />
+                <span className="min-w-0">
+                  <span className="block truncate text-[0.95rem] font-semibold text-gray-900">{whereLabel === "Anywhere" ? "Where to?" : whereLabel}</span>
+                  <span className="block truncate text-xs text-gray-500">
+                    {whenLabel} · {whoLabel}
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSheet("who")}
+                aria-label={`Filters${extraFilters ? `, ${extraFilters} active` : ""}`}
+                className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full border border-gray-200 bg-white text-gray-900 shadow-sm"
+              >
+                <SlidersHorizontal className="h-5 w-5" aria-hidden />
+                {extraFilters > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-slate-900 px-1 text-[0.65rem] font-bold text-white ring-2 ring-white">
+                    {extraFilters}
                   </span>
                 )}
               </button>
             </div>
 
-            {filtersOpen && (
-              <div id="stay-filters" className="mt-3 grid gap-4 border-t border-gray-100 pt-3 md:grid-cols-[1fr_auto_auto] md:items-start">
-                {cities.length > 1 && (
-                  <fieldset>
-                    <legend className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Area</legend>
-                    <div className="flex flex-wrap gap-1.5">
-                      <Chip active={!city} onClick={() => update({ city: null })}>All</Chip>
-                      {cities.map((c) => (
-                        <Chip key={c} active={city === c} onClick={() => update({ city: city === c ? null : c })}>
-                          {c}
-                        </Chip>
-                      ))}
-                    </div>
-                  </fieldset>
-                )}
-                <fieldset>
-                  <legend className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Bedrooms</legend>
-                  <div className="flex flex-wrap gap-1.5">
-                    {BEDROOM_OPTIONS.map((o) => (
-                      <Chip key={o.label} active={bedrooms === o.value} onClick={() => update({ bedrooms: o.value || null })}>
-                        {o.label}
-                      </Chip>
-                    ))}
-                  </div>
-                </fieldset>
-                <div>
-                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-500">Guests</span>
-                  <GuestStepper value={guests} min={1} max={16} onChange={(g) => update({ guests: g })} />
-                </div>
-                {activeFilters > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => update({ city: null, bedrooms: null, guests: 1 })}
-                    className="justify-self-start text-sm font-medium text-brand-700 underline underline-offset-4 md:col-span-3"
-                  >
-                    Clear filters
-                  </button>
-                )}
+            {/* Tablet & desktop: segmented pill */}
+            <div className="mx-auto hidden max-w-3xl items-center rounded-full bg-white p-1.5 shadow-[0_4px_24px_rgba(15,23,42,0.10)] ring-1 ring-gray-900/5 md:flex">
+              <Segment label="Where" value={whereLabel} muted={whereLabel === "Anywhere"} onClick={() => setSheet("where")} className="flex-[1.4]" />
+              <Divider />
+              <Segment label="When" value={whenLabel} muted={!filters.start} onClick={() => setSheet("when")} />
+              <Divider />
+              <Segment label="Who" value={whoLabel} muted={filters.guests <= 1} onClick={() => setSheet("who")} />
+              <button
+                type="button"
+                onClick={() => setSheet("where")}
+                aria-label="Search"
+                className="ml-1 grid h-12 w-12 shrink-0 place-items-center rounded-full bg-slate-900 text-white transition-colors hover:bg-slate-800"
+              >
+                <Search className="h-5 w-5" aria-hidden />
+              </button>
+            </div>
+
+            {/* Quick area chips */}
+            {cities.length > 1 && (
+              <div className="no-scrollbar mx-auto mt-3 hidden max-w-3xl justify-center gap-2 md:flex">
+                <Chip active={!filters.city} onClick={() => update({ city: "" })}>
+                  All areas
+                </Chip>
+                {cities.map((c) => (
+                  <Chip key={c} active={filters.city === c} onClick={() => update({ city: filters.city === c ? "" : c })}>
+                    {c}
+                  </Chip>
+                ))}
               </div>
             )}
           </div>
         </div>
 
-        <div className="container mx-auto max-w-6xl px-4 pt-6 md:pt-8">
+            {/* Quick area chips (phones: scroll away with the page) */}
+        {cities.length > 1 && (
+          <div className="no-scrollbar flex gap-2 overflow-x-auto border-b border-gray-200/80 bg-white px-4 pb-3 md:hidden">
+            <Chip active={!filters.city} onClick={() => update({ city: "" })}>
+              All areas
+            </Chip>
+            {cities.map((c) => (
+              <Chip key={c} active={filters.city === c} onClick={() => update({ city: filters.city === c ? "" : c })}>
+                {c}
+              </Chip>
+            ))}
+          </div>
+        )}
+        <div className="container mx-auto max-w-6xl px-4 pt-5 md:pt-8">
           {error ? (
             <ErrorState
               message={error}
@@ -219,34 +214,44 @@ export default function StaysPage() {
             </div>
           ) : (
             <>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="mb-4 flex items-center justify-between gap-3">
                 <p className="text-sm text-gray-600" aria-live="polite">
-                  <strong className="text-gray-900">{results.length}</strong> {results.length === 1 ? "home" : "homes"}
-                  {start && end ? " · check dates on each home" : ""}
+                  <strong className="font-semibold text-gray-900">{results.length}</strong> {results.length === 1 ? "home" : "homes"}
+                  {hasAny && (
+                    <button
+                      type="button"
+                      onClick={() => setParams(new URLSearchParams(), { replace: true })}
+                      className="ml-3 font-semibold text-gray-900 underline underline-offset-4"
+                    >
+                      Clear
+                    </button>
+                  )}
                 </p>
-                <label className="flex items-center gap-2 text-sm text-gray-600">
-                  Sort
+                <label className="relative inline-flex items-center">
+                  <span className="sr-only">Sort homes</span>
                   <select
                     value={sort}
-                    onChange={(e) => update({ sort: e.target.value })}
-                    className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-900 focus:border-brand-600 outline-none"
+                    onChange={(e) => update({ sort: e.target.value as Sort })}
+                    className="h-10 appearance-none rounded-full border border-gray-200 bg-white pl-4 pr-9 text-sm font-medium text-gray-900 shadow-sm outline-none focus:border-slate-900"
                   >
-                    <option value="recommended">Recommended</option>
-                    <option value="price-asc">Price: low to high</option>
-                    <option value="price-desc">Price: high to low</option>
-                    <option value="guests">Most guests</option>
+                    {Object.entries(SORT_LABELS).map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
                   </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-gray-500" aria-hidden />
                 </label>
               </div>
 
               {results.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center">
-                  <p className="font-display text-2xl text-gray-900">No homes match those filters</p>
+                <div className="rounded-3xl border border-dashed border-gray-300 bg-white p-10 text-center">
+                  <p className="font-display text-2xl text-gray-900">No homes match your search</p>
                   <p className="mt-2 text-gray-600">Try another area, fewer bedrooms or a smaller group.</p>
                   <button
                     type="button"
                     onClick={() => setParams(new URLSearchParams(), { replace: true })}
-                    className="mt-5 inline-flex h-11 items-center rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white hover:bg-slate-800"
+                    className="mt-5 inline-flex h-12 items-center rounded-2xl bg-slate-900 px-6 text-sm font-semibold text-white hover:bg-slate-800"
                   >
                     Clear search
                   </button>
@@ -264,9 +269,30 @@ export default function StaysPage() {
           )}
         </div>
       </section>
+
+      <SearchSheet
+        open={sheet !== null}
+        focus={sheet ?? "where"}
+        initial={filters}
+        listings={listings ?? []}
+        cities={cities}
+        onApply={applySheet}
+        onClose={closeSheet}
+      />
     </>
   );
 }
+
+function Segment({ label, value, muted, onClick, className = "" }: { label: string; value: string; muted: boolean; onClick: () => void; className?: string }) {
+  return (
+    <button type="button" onClick={onClick} className={`min-w-0 flex-1 rounded-full px-5 py-2 text-left transition-colors hover:bg-gray-100 ${className}`}>
+      <span className="block text-[0.7rem] font-semibold uppercase tracking-wide text-gray-900">{label}</span>
+      <span className={`block truncate text-sm ${muted ? "text-gray-500" : "font-medium text-gray-900"}`}>{value}</span>
+    </button>
+  );
+}
+
+const Divider = () => <span className="h-8 w-px shrink-0 bg-gray-200" aria-hidden />;
 
 // ---------------------------------------------------------------- pieces
 
@@ -334,59 +360,6 @@ export function Facts({ listing: l, className = "" }: { listing: Listing; classN
         </li>
       ))}
     </ul>
-  );
-}
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`h-9 rounded-full border px-3.5 text-sm font-medium transition-colors ${
-        active ? "border-slate-900 bg-slate-900 text-white" : "border-gray-300 bg-white text-gray-800 hover:border-gray-500"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function DateField({
-  label,
-  value,
-  min,
-  onChange,
-  disabled,
-}: {
-  label: string;
-  value: string;
-  min: string;
-  onChange: (v: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <label className={`relative block ${disabled ? "opacity-60" : ""}`}>
-      <span className="absolute left-3 top-1.5 text-[0.65rem] font-semibold uppercase tracking-wide text-gray-500">{label}</span>
-      <input
-        type="date"
-        value={value}
-        min={min}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-11 w-full sm:w-40 rounded-xl border border-gray-300 bg-white px-3 pt-4 text-sm text-gray-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 outline-none"
-      />
-      {value && !disabled && (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          aria-label={`Clear ${label.toLowerCase()}`}
-          className="absolute right-8 top-1/2 -translate-y-1/2 hidden rounded p-0.5 text-gray-400 hover:text-gray-700 sm:block"
-        >
-          <X className="h-3.5 w-3.5" aria-hidden />
-        </button>
-      )}
-    </label>
   );
 }
 
