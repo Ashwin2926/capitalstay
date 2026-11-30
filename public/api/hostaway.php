@@ -16,7 +16,8 @@
 declare(strict_types=1);
 
 const HOSTAWAY_BASE = 'https://api.hostaway.com/v1';
-const TTL_LISTINGS  = 900;   // 15 min
+const TTL_LISTINGS  = 900;   // 15 min: after this, refresh in the background
+const STALE_LISTINGS = 604800; // keep serving the last good copy for up to 7 days while refreshing
 const TTL_CALENDAR  = 300;   // 5 min
 const TTL_QUOTE     = 300;   // 5 min
 const TTL_TOKEN     = 86400 * 30; // Hostaway tokens last much longer; refresh monthly or on 401
@@ -37,6 +38,10 @@ function respond(int $status, array $body, int $maxAge = 0): never
 
 function fail(int $status, string $code, string $message): never
 {
+    if (!empty($GLOBALS['IN_BACKGROUND'])) {
+        error_log("hostaway proxy: background refresh failed: $code");
+        exit;
+    }
     respond($status, ['ok' => false, 'error' => $code, 'message' => $message]);
 }
 
@@ -95,6 +100,57 @@ function cache_set(string $key, mixed $value): void
     if (@file_put_contents($tmp, json_encode(['v' => $value])) !== false) {
         @chmod($tmp, 0600);
         @rename($tmp, $file);
+    }
+}
+
+function cache_age(string $key): ?int
+{
+    $file = cache_path($key);
+    return is_file($file) ? time() - (int)filemtime($file) : null;
+}
+
+/**
+ * Stale-while-revalidate: answer from the cache at once; if the copy is older than $fresh,
+ * send the response, close the connection, then refresh it from Hostaway so the next
+ * visitor gets new data without waiting.
+ */
+function serve_cached(string $key, int $fresh, int $maxStale, callable $load, string $field, int $maxAge): never
+{
+    $age = cache_age($key);
+    if ($age !== null && $age <= $maxStale && ($value = cache_get($key, $maxStale)) !== null) {
+        $lock = cache_path("lock:$key");
+        $needsRefresh = $age > $fresh && (!is_file($lock) || filemtime($lock) < time() - 120);
+        if (!$needsRefresh) respond(200, ['ok' => true, $field => $value], $maxAge);
+
+        @touch($lock);
+        send_and_continue(['ok' => true, $field => $value], $maxAge);
+        $GLOBALS['IN_BACKGROUND'] = true;
+        cache_set($key, $load());
+        @unlink($lock);
+        exit;
+    }
+    $value = $load();
+    cache_set($key, $value);
+    respond(200, ['ok' => true, $field => $value], $maxAge);
+}
+
+function send_and_continue(array $body, int $maxAge): void
+{
+    ignore_user_abort(true);
+    @set_time_limit(120);
+    $json = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    http_response_code(200);
+    header("Cache-Control: public, max-age=$maxAge");
+    header('Content-Length: ' . strlen($json));
+    header('Connection: close');
+    echo $json;
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    } elseif (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    } else {
+        while (ob_get_level() > 0) ob_end_flush();
+        flush();
     }
 }
 
@@ -315,33 +371,30 @@ if (!$config['_valid'] || !has_real_value($config['account_id']) || !has_real_va
 
 switch ($action) {
     case 'listings': {
-        $key = 'listings';
-        if (($cached = cache_get($key, TTL_LISTINGS)) === null) {
+        serve_cached('listings', TTL_LISTINGS, STALE_LISTINGS, function () {
             $all = [];
             for ($offset = 0; $offset < 1000; $offset += 100) {
                 $page = hostaway('GET', '/listings', ['limit' => 100, 'offset' => $offset, 'includeResources' => 1]);
                 $rows = $page['result'] ?? [];
                 foreach ($rows as $l) {
-                    if (is_array($l) && isset($l['id'])) $all[] = shape_listing($l, false);
+                    if (!is_array($l) || !isset($l['id'])) continue;
+                    $all[] = shape_listing($l, false);
+                    // The same response holds the full details, so warm each property page too.
+                    cache_set('listing:' . (int)$l['id'], shape_listing($l, true));
                 }
                 if (count($rows) < 100) break;
             }
-            $cached = $all;
-            cache_set($key, $cached);
-        }
-        respond(200, ['ok' => true, 'listings' => $cached], 300);
+            return $all;
+        }, 'listings', 300);
     }
 
     case 'listing': {
         $id = param_id();
-        $key = "listing:$id";
-        if (($cached = cache_get($key, TTL_LISTINGS)) === null) {
+        serve_cached("listing:$id", TTL_LISTINGS, STALE_LISTINGS, function () use ($id) {
             $data = hostaway('GET', "/listings/$id", ['includeResources' => 1]);
             if (!is_array($data['result'] ?? null) || !isset($data['result']['id'])) fail(404, 'not_found', 'Property not found.');
-            $cached = shape_listing($data['result'], true);
-            cache_set($key, $cached);
-        }
-        respond(200, ['ok' => true, 'listing' => $cached], 300);
+            return shape_listing($data['result'], true);
+        }, 'listing', 300);
     }
 
     case 'calendar': {

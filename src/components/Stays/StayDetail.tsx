@@ -13,6 +13,7 @@ import {
   formatShortDate,
   getCalendar,
   getListing,
+  getListingPreview,
   getQuote,
   isValidISO,
   listingPlace,
@@ -22,6 +23,7 @@ import {
 import AvailabilityCalendar from "./AvailabilityCalendar";
 import GuestStepper from "./GuestStepper";
 import { ErrorState, Facts } from "./StaysPage";
+import FadeImage from "./FadeImage";
 
 const AMENITIES_PREVIEW = 10;
 
@@ -30,7 +32,9 @@ export default function StayDetail() {
   const id = Number(idParam);
   const [params, setParams] = useSearchParams();
 
-  const [listing, setListing] = useState<Listing | null>(null);
+  // Paint straight away from the remembered list; full details replace it when they arrive.
+  const [listing, setListing] = useState<Listing | null>(() => getListingPreview(id));
+  const full = listing?.description !== undefined;
   const [days, setDays] = useState<CalendarDay[] | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [calError, setCalError] = useState(false);
@@ -178,7 +182,16 @@ export default function StayDetail() {
           <div className="min-w-0">
             <Facts listing={listing} className="border-b border-gray-200 pb-6 text-base" />
 
-            {listing.description && <Description text={listing.description} />}
+            {listing.description ? (
+              <Description text={listing.description} />
+            ) : !full ? (
+              <div className="space-y-3 py-8" aria-busy="true" aria-label="Loading description">
+                <div className="h-6 w-48 animate-pulse rounded bg-gray-200" />
+                {[92, 86, 90, 60].map((w) => (
+                  <div key={w} className="h-4 animate-pulse rounded bg-gray-100" style={{ width: `${w}%` }} />
+                ))}
+              </div>
+            ) : null}
 
             {listing.amenities.length > 0 && <Amenities items={listing.amenities} />}
 
@@ -481,7 +494,7 @@ function Gallery({ images, name }: { images: { url: string; caption: string | nu
         >
           {images.map((img, i) => (
             <button key={img.url} type="button" onClick={() => setViewer(i)} className="w-full shrink-0 snap-center" aria-label={`Open photo ${i + 1} of ${images.length}`}>
-              <img src={img.url} alt={alt(i)} loading={i === 0 ? "eager" : "lazy"} decoding="async" className="aspect-[4/3] w-full object-cover" />
+              <FadeImage src={img.url} alt={alt(i)} loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} className="aspect-[4/3] w-full bg-gray-100 object-cover" />
             </button>
           ))}
         </div>
@@ -500,7 +513,7 @@ function Gallery({ images, name }: { images: { url: string; caption: string | nu
             className={`group relative overflow-hidden bg-gray-100 ${i === 0 ? "col-span-2 row-span-2" : ""} ${images.length < 5 && i === 0 ? "col-span-4" : ""}`}
             aria-label={`Open photo ${i + 1} of ${images.length}`}
           >
-            <img src={img.url} alt={alt(i)} loading={i === 0 ? "eager" : "lazy"} decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:brightness-90" />
+            <FadeImage src={img.url} alt={alt(i)} loading={i === 0 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} className="h-full w-full object-cover group-hover:brightness-90" />
           </button>
         ))}
         {images.length > 1 && (

@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { BedDouble, Bath, Users, Search, MapPin, Star, SlidersHorizontal, RefreshCw, ChevronDown } from "lucide-react";
 import PageHeader from "../Pageheader/PageHeader";
 import { useSeo } from "../../hooks/useSeo";
-import { BOOKING_SITE, type Listing, formatMoney, formatShortDate, getListings, isValidISO, listingPlace } from "../lib/hostaway";
+import { BOOKING_SITE, type Listing, formatMoney, formatShortDate, getCachedListings, getListings, isValidISO, listingPlace, prefetchStay } from "../lib/hostaway";
+import FadeImage from "./FadeImage";
 import SearchSheet, { Chip, type SheetSection } from "./SearchSheet";
 import { type StayFilters, filterListings } from "./filters";
 
@@ -24,7 +25,7 @@ export default function StaysPage() {
   });
 
   const [params, setParams] = useSearchParams();
-  const [listings, setListings] = useState<Listing[] | null>(null);
+  const [listings, setListings] = useState<Listing[] | null>(() => getCachedListings());
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [sheet, setSheet] = useState<SheetSection | null>(null);
@@ -302,16 +303,19 @@ function StayCard({ listing: l, href, eager }: { listing: Listing; href: string;
   return (
     <Link
       to={href}
+      onPointerEnter={() => prefetchStay(l.id)}
+      onTouchStart={() => prefetchStay(l.id)}
+      onFocus={() => prefetchStay(l.id)}
       className="group block h-full overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-200 transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-brand-600 no-underline"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-gray-200">
+      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-gray-100 to-gray-200">
         {img && (
-          <img
+          <FadeImage
             src={img}
             alt=""
             loading={eager ? "eager" : "lazy"}
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            fetchPriority={eager ? "high" : "auto"}
+            className="h-full w-full object-cover group-hover:scale-[1.03] [transition-property:opacity,transform]"
           />
         )}
         {l.rating ? (
