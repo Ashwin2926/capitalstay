@@ -255,7 +255,7 @@ const { propertyKey } = useParams<{ propertyKey: string }>();
                                 </div>
                                 <div className="mt-12">
                                     <a 
-                                        href="https://booking.capitalstayuae.com" 
+                                        href="/stays" 
                                         className="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-black py-4 rounded-xl transition-all shadow-lg"
                                     >
                                         BOOK YOUR STAY

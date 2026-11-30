@@ -19,10 +19,12 @@ export const BEDROOM_OPTIONS = [
   { value: "3", label: "3+" },
 ];
 
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim();
+
 export function filterListings(listings: Listing[], f: StayFilters) {
-  const needle = f.q.trim().toLowerCase();
+  const needle = norm(f.q);
   return listings.filter((l) => {
-    if (needle && ![l.name, l.city, l.area].some((s) => s?.toLowerCase().includes(needle))) return false;
+    if (needle && ![l.name, l.city, l.area].some((s) => s && norm(s).includes(needle))) return false;
     if (f.city && l.city !== f.city) return false;
     if (f.guests > 1 && (l.guests ?? 0) < f.guests) return false;
     if (f.bedrooms !== "") {

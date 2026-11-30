@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
 import { Helmet } from "react-helmet-async";
 import MobileRail from "../ui/MobileRail";
+import { useNavigate } from "react-router-dom";
+import { prefetchStay } from "../lib/hostaway";
 
 // --- Minimalist Styled Arrow ---
 const ArrowRightLong = () => (
@@ -10,6 +12,7 @@ const ArrowRightLong = () => (
 );
 
 function ExploreOptionsPage() {
+  const navigate = useNavigate();
   // Update these URLs with the actual filter links from your Booking.com/Hostaway engine
   const locations = [
     {
@@ -17,21 +20,24 @@ function ExploreOptionsPage() {
       description: "Iconic landmarks, luxury shopping, and energetic nightlife. Explore exclusive short-term rentals.",
       image: "/assets/discover/downtown.webp",
       isFeatured: true,
-      bookingUrl: "https://booking.capitalstayuae.com/listings/389018"
+      listingId: 389018,
+      bookingUrl: "/stays/389018"
     },
     {
       name: "Dubai Marina",
       description: "Stunning waterfront views, upscale dining, and breathtaking skyline. Perfect for a premium stay.",
       image: "/assets/discover/marina.webp",
       isFeatured: false,
-      bookingUrl: "https://booking.capitalstayuae.com/listings/457363"
+      listingId: 457363,
+      bookingUrl: "/stays/457363"
     },
     {
       name: "Beachfront Palm Jumeriah",
       description: "Serene residential community with modern villas and lush greenery. Ideal for longer stays.",
       image: "/assets/discover/beachfront.webp",
       isFeatured: false,
-      bookingUrl: "https://booking.capitalstayuae.com/listings/389016"
+      listingId: 389016,
+      bookingUrl: "/stays/389016"
     }
     // {
     //   name: "Azizi Riviera at Meydan One",
@@ -55,7 +61,7 @@ function ExploreOptionsPage() {
               "position": i + 1,
               "name": loc.name,
               "description": loc.description,
-              "url": loc.bookingUrl
+              "url": `https://www.capitalstayuae.com${loc.bookingUrl}`
             }))
           })}
         </script>
@@ -112,8 +118,13 @@ function ExploreOptionsPage() {
             <motion.a
               key={idx}
               href={loc.bookingUrl}
-              target="_blank" // Opens booking engine in a new tab to keep users on main site
-              rel="noopener noreferrer"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+                navigate(loc.bookingUrl);
+              }}
+              onPointerEnter={() => prefetchStay(loc.listingId)}
+              onTouchStart={() => prefetchStay(loc.listingId)}
               className={`journal-item ${loc.isFeatured ? "is-featured" : ""}`}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}

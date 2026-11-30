@@ -2,6 +2,7 @@ import ReadMore from "../ui/ReadMore";
 import  { useEffect } from "react";
 import { motion } from "framer-motion"; // Add motion for refined effects
 import { useSeo } from "../../hooks/useSeo";
+import { useNavigate } from "react-router-dom";
  
 const LettingsSchema = () => (
   <script type="application/ld+json">
@@ -39,10 +40,8 @@ function Lettings() {
   });
   // --- Booking URL Constant ---
  
-    const handleNavigateToBooking = () => {
-    window.location.href = "https://booking.capitalstayuae.com/";
-    
-  };
+  const navigate = useNavigate();
+  const handleNavigateToBooking = () => navigate("/stays");
 
   // Intersection Observer for fade-in animations
   useEffect(() => {
