@@ -139,3 +139,26 @@ Paste the report from Part 1 back to Claude Code. It will then:
 - Never put the key in a `VITE_*` variable, the repo, or GitHub secrets for the frontend.
 - If the key is ever exposed, revoke it in Hostaway > Settings > Hostaway API and create
   a new one.
+
+---
+
+## Part 3: test after merging to main
+
+The GitHub Action deploys `dist/` (including `api/hostaway.php` and `.htaccess`) to cPanel.
+When it finishes:
+
+1. **Setup check:** open https://www.capitalstayuae.com/api/hostaway.php?action=health
+   Every item should be `true`. It shows yes/no only, never the key.
+   - `config_file_found: false`: the file isn't at `/home/c98s02l4opds/capitalstay-private/hostaway-config.php`.
+   - `config_file_valid: false`: the file has a typo (the editor mix-up). Re-paste the template from Part 1.
+   - `account_id_set` / `api_key_set: false`: a `PASTE_..._HERE` placeholder is still there.
+   - `cache_dir_writable: false`: check the `cache_dir` path in the file and that `cache` exists.
+   - An `auth_failed` error instead: the Account ID or key is wrong.
+2. **Listings:** https://www.capitalstayuae.com/stays shows your real homes, photos and prices.
+3. **Property:** open one. The calendar greys out booked dates. Pick dates and the price
+   breakdown appears. If it says "About AED … before fees" instead of a breakdown, the
+   price-quote call needs adjusting, so tell Claude Code.
+4. **Book now:** opens booking.capitalstayuae.com for that home with the same dates and guests.
+   If the dates aren't kept, tell Claude Code what URL it opened.
+5. **Security:** https://www.capitalstayuae.com/api/test.php (or any other .php) must give 403 Forbidden.
+6. **Rotate the key** in Hostaway, paste the new one into the config file, and re-run step 1.

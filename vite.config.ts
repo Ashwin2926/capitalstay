@@ -10,6 +10,7 @@ const neighborhoodRoutes = Object.keys(COMPLETE_PROPERTY_DATA).map(
 // 2. Define static routes and important Hostaway links
 const externalAndStaticRoutes = [
   '/',
+  '/stays',
   '/about-us',
   '/contact-us',
   '/explore',
@@ -44,6 +45,16 @@ const externalAndStaticRoutes = [
 ];
 // https://vite.dev/config/
 export default defineConfig({
+  // `npm run dev` sends /api calls to the live PHP proxy (set HOSTAWAY_PROXY_TARGET to override).
+  server: {
+    proxy: {
+      '/api': {
+        target: process.env.HOSTAWAY_PROXY_TARGET || 'https://www.capitalstayuae.com',
+        changeOrigin: true,
+        configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
+      },
+    },
+  },
   plugins: [react(), tailwindcss(),
     Sitemap({
       hostname: 'https://capitalstayuae.com',

@@ -28,6 +28,8 @@ const NewsAndAccomplishments = lazy(() => import("./components/Team/Feed"));
 const TeamPage = lazy(() => import("./components/Team/Team"));
 const NotFound = lazy(() => import("./components/NotFound"));
 const PropertyDetails = lazy(() => import("./components/Property/PropertyDetails"));
+const StaysPage = lazy(() => import("./components/Stays/StaysPage"));
+const StayDetail = lazy(() => import("./components/Stays/StayDetail"));
 
 
 
@@ -143,6 +145,8 @@ const MainContent: React.FC<{ showForm: boolean; toggleForm: () => void }> = ({
         <Route path="/landlord-services/furnishing-solutions" element={<FurnishingPage/>} />
         <Route path="/news" element={<NewsAndAccomplishments />} />
         <Route path="/team" element={<TeamPage />} />
+        <Route path="/stays" element={<StaysPage />} />
+        <Route path="/stays/:id" element={<StayDetail />} />
         
         {/* Dynamic Property Route */}
        <Route path="/:propertyKey" element={<PropertyDetails />} />

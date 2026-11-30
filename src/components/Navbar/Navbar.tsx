@@ -15,6 +15,7 @@ interface SectionMappings {
   ourStory: string;
   clientReviews: string;
   meetTheTeam: string;
+  stays: string;
 }
 
 interface GuestServiceMappings {
@@ -34,6 +35,7 @@ const sectionMappings: SectionMappings = {
   ourStory: "about-us",
   clientReviews: "testimonials",
   meetTheTeam: "team",
+  stays: "stays",
 };
 
 const guestServiceMappings: GuestServiceMappings = {
@@ -245,6 +247,7 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
   };
 
   const isHomeActive = currentPath === "";
+  const isStaysActive = currentPath === "stays" || currentPath.startsWith("stays/");
   const isLandlordActive = currentPath.startsWith("landlord-services");
   const isGuestActive = currentPath.startsWith("services");
   const isAboutActive = ["about-us", "testimonials", "team"].includes(currentPath);
@@ -275,6 +278,10 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
           <ul className="lg:flex lg:space-x-1 lg:items-center w-full lg:w-auto">
             <li>
               <button className={getNavLinkClasses(isHomeActive)} onClick={(e) => handleLinkClick(e, "home")}>Home</button>
+            </li>
+
+            <li>
+              <button className={getNavLinkClasses(isStaysActive)} onClick={(e) => handleLinkClick(e, "stays")} aria-current={isStaysActive ? "page" : undefined}>Book a Stay</button>
             </li>
 
             <li className="relative w-full lg:w-auto" ref={landlordDropdownRef}>

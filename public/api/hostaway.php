@@ -181,6 +181,7 @@ function hostaway(string $method, string $path, array $query = [], ?array $json 
             continue; // retry once with a fresh token
         }
         $data = is_string($raw) ? json_decode($raw, true) : null;
+        if ($status === 404) fail(404, 'not_found', 'Property not found.');
         if ($status === 429) fail(503, 'busy', 'The booking system is busy. Please try again shortly.');
         if ($status < 200 || $status >= 300 || !is_array($data) || ($data['status'] ?? '') !== 'success') {
             error_log("hostaway proxy: $method $path failed with HTTP $status");
