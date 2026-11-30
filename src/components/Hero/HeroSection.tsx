@@ -2,6 +2,9 @@ import { useNavigate } from "react-router-dom";
 import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
+import SearchSheet from "../Stays/SearchSheet";
+import { EMPTY_FILTERS, type StayFilters } from "../Stays/filters";
+import { type Listing, getCachedListings, getListings } from "../lib/hostaway";
 
 // --- Premium Icons (Optimized with aria-hidden) ---
 interface IconProps {
@@ -48,6 +51,28 @@ export default function HeroSection() {
   const locationRef = useRef<HTMLDivElement>(null);
   const checkInRef = useRef<HTMLInputElement>(null);
   const checkOutRef = useRef<HTMLInputElement>(null);
+
+  // Phones: one search pill that opens the same search sheet as Book a Stay.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [listings, setListings] = useState<Listing[]>(() => getCachedListings() ?? []);
+  const cities = [...new Set(listings.map((l) => l.city).filter(Boolean) as string[])];
+  const openSheet = () => {
+    setSheetOpen(true);
+    getListings().then(setListings).catch(() => {});
+  };
+  const applySheet = (f: StayFilters) => {
+    const params = new URLSearchParams();
+    if (f.q) params.set("q", f.q);
+    if (f.city) params.set("city", f.city);
+    if (f.start && f.end) {
+      params.set("start", f.start);
+      params.set("end", f.end);
+    }
+    if (f.guests > 1) params.set("guests", String(f.guests));
+    if (f.bedrooms) params.set("bedrooms", f.bedrooms);
+    setSheetOpen(false);
+    navigate(`/stays${params.toString() ? `?${params}` : ""}`);
+  };
 
   const getTodayString = () => new Date().toISOString().split('T')[0];
 
@@ -235,6 +260,13 @@ export default function HeroSection() {
           height: 100%;
           cursor: pointer;
         }
+        /* Phones: photo-first hero, compact text (kept last so it wins over the rules above) */
+        @media (max-width: 767px) {
+          .hero-root { min-height: 88svh; }
+          .content-container { padding-bottom: 28px; }
+          .eyebrow { display: none; }
+          .main-headline { font-size: 2.35rem; margin-bottom: 1.1rem; }
+        }
       `}} />
 
     <section className="hero-root">
@@ -287,8 +319,27 @@ export default function HeroSection() {
           Discover your <em>dream home</em> in Dubai
         </motion.h1>
 
+        {/* Phones: compact search pill */}
+        <motion.button
+          type="button"
+          onClick={openSheet}
+          className="flex h-[3.75rem] w-full items-center gap-3 rounded-full bg-white/95 pl-5 pr-2 text-left shadow-[0_18px_40px_-12px_rgba(2,6,23,0.55)] backdrop-blur-md transition-transform active:scale-[0.99] md:hidden"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          aria-label="Search stays: where, when and who"
+        >
+          <span className="min-w-0 flex-1 pl-1">
+            <span className="block text-[0.95rem] font-semibold text-slate-900">Where to?</span>
+            <span className="block truncate text-xs text-slate-500">Any dates · Add guests</span>
+          </span>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-900 text-white" aria-hidden="true">
+            <IconSearch />
+          </span>
+        </motion.button>
+
         <motion.div 
-          className="booking-card"
+          className="booking-card hidden md:block"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
@@ -417,6 +468,16 @@ export default function HeroSection() {
         </motion.div>
       </div>
     </section>
+
+    <SearchSheet
+      open={sheetOpen}
+      focus="where"
+      initial={EMPTY_FILTERS}
+      listings={listings}
+      cities={cities}
+      onApply={applySheet}
+      onClose={() => setSheetOpen(false)}
+    />
     </>
   );
 }
