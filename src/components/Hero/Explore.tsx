@@ -2,7 +2,8 @@ import { motion } from "framer-motion";
 import { Helmet } from "react-helmet-async";
 import MobileRail from "../ui/MobileRail";
 import { useNavigate } from "react-router-dom";
-import { prefetchStay } from "../lib/hostaway";
+import { useEffect, useMemo, useState } from "react";
+import { type Listing, getCachedListings, getListings, prefetchStays } from "../lib/hostaway";
 
 // --- Minimalist Styled Arrow ---
 const ArrowRightLong = () => (
@@ -11,42 +12,64 @@ const ArrowRightLong = () => (
   </svg>
 );
 
+// Copy and fallback photos per location. Locations themselves come from the live Hostaway
+// listings, so a new area added in Hostaway shows up here automatically.
+const LOCATION_COPY: Record<string, { description: string; image?: string }> = {
+  dubai: {
+    description: "Skyline views, world-class dining and beaches minutes away. Stay close to Downtown, the Marina and beyond.",
+    image: "/assets/discover/downtown.webp",
+  },
+  fujairah: {
+    description: "Where the mountains meet the sea. Resort living on the east coast with beaches, pools and quiet sunsets.",
+  },
+  sharjah: {
+    description: "Calm, family-friendly neighbourhoods with green spaces, close to Dubai at a gentler pace.",
+  },
+  "abu dhabi": { description: "The capital's waterfront, culture and calm, from the Corniche to the islands." },
+  "ras al khaimah": { description: "Beaches, mountains and resort calm, an hour from Dubai." },
+};
+const FALLBACK_CITIES = ["Dubai", "Fujairah", "Sharjah"];
+
+type Destination = { name: string; count: number | null; image: string; description: string; isFeatured: boolean; url: string };
+
+function buildDestinations(listings: Listing[]): Destination[] {
+  const byCity = new Map<string, Listing[]>();
+  listings.forEach((l) => {
+    if (!l.city) return;
+    byCity.set(l.city, [...(byCity.get(l.city) ?? []), l]);
+  });
+  const ranked = byCity.size
+    ? [...byCity.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 3)
+    : FALLBACK_CITIES.map((c) => [c, [] as Listing[]] as const);
+
+  return ranked.map(([city, homes], i) => {
+    const copy = LOCATION_COPY[city.toLowerCase()] ?? { description: `Handpicked Capital Stay homes in ${city}.` };
+    // Curated photo where we have one; otherwise a real photo of one of our homes there.
+    const image = copy.image ?? homes[0]?.images[0]?.url ?? homes[0]?.thumbnail ?? ["/assets/discover/discover2.webp", "/assets/discover/discover3.webp"][i % 2];
+    return {
+      name: city,
+      count: homes.length || null,
+      image,
+      description: copy.description,
+      isFeatured: i === 0,
+      url: `/stays?city=${encodeURIComponent(city)}`,
+    };
+  });
+}
+
 function ExploreOptionsPage() {
   const navigate = useNavigate();
-  // Update these URLs with the actual filter links from your Booking.com/Hostaway engine
-  const locations = [
-    {
-      name: "Downtown Dubai",
-      description: "Iconic landmarks, luxury shopping, and energetic nightlife. Explore exclusive short-term rentals.",
-      image: "/assets/discover/downtown.webp",
-      isFeatured: true,
-      listingId: 389018,
-      bookingUrl: "/stays/389018"
-    },
-    {
-      name: "Dubai Marina",
-      description: "Stunning waterfront views, upscale dining, and breathtaking skyline. Perfect for a premium stay.",
-      image: "/assets/discover/marina.webp",
-      isFeatured: false,
-      listingId: 457363,
-      bookingUrl: "/stays/457363"
-    },
-    {
-      name: "Beachfront Palm Jumeriah",
-      description: "Serene residential community with modern villas and lush greenery. Ideal for longer stays.",
-      image: "/assets/discover/beachfront.webp",
-      isFeatured: false,
-      listingId: 389016,
-      bookingUrl: "/stays/389016"
-    }
-    // {
-    //   name: "Azizi Riviera at Meydan One",
-    //   description: "Dynamic commercial hub with high-rise offices and scenic canal views. Best for business travelers.",
-    //   image: "/assets/discover/azizi.webp",
-    //   isFeatured: false,
-    //   bookingUrl: "https://booking.capitalstayuae.com/listings/389022"
-    // }
-  ];
+  const [listings, setListings] = useState<Listing[]>(() => getCachedListings() ?? []);
+  useEffect(() => {
+    let alive = true;
+    getListings()
+      .then((l) => alive && setListings(l))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const locations = useMemo(() => buildDestinations(listings), [listings]);
 
   return (
     <>
@@ -61,7 +84,7 @@ function ExploreOptionsPage() {
               "position": i + 1,
               "name": loc.name,
               "description": loc.description,
-              "url": `https://www.capitalstayuae.com${loc.bookingUrl}`
+              "url": `https://www.capitalstayuae.com${loc.url}`
             }))
           })}
         </script>
@@ -116,15 +139,15 @@ function ExploreOptionsPage() {
         >
           {locations.map((loc, idx) => (
             <motion.a
-              key={idx}
-              href={loc.bookingUrl}
+              key={loc.name}
+              href={loc.url}
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                 e.preventDefault();
-                navigate(loc.bookingUrl);
+                navigate(loc.url);
               }}
-              onPointerEnter={() => prefetchStay(loc.listingId)}
-              onTouchStart={() => prefetchStay(loc.listingId)}
+              onPointerEnter={prefetchStays}
+              onTouchStart={prefetchStays}
               className={`journal-item ${loc.isFeatured ? "is-featured" : ""}`}
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -132,13 +155,13 @@ function ExploreOptionsPage() {
               transition={{ duration: 0.8, delay: idx * 0.1 }}
             >
               <div className="journal-img-wrapper">
-                <img src={loc.image} alt={`${loc.name} Dubai holiday home rentals`} loading="lazy" />
+                <img src={loc.image} alt={`Holiday homes in ${loc.name}`} loading="lazy" />
                 {loc.isFeatured && <span className="featured-tag">Featured</span>}
                 <div className="card-overlay">
                   <h3 className="card-title">{loc.name}</h3>
                   <p className="card-desc">{loc.description}</p>
                   <div className="explore-link">
-                    BOOK IN {loc.name.toUpperCase()} <ArrowRightLong />
+                    {loc.count ? `EXPLORE ${loc.count} ${loc.count === 1 ? "HOME" : "HOMES"} IN ${loc.name.toUpperCase()}` : `BOOK IN ${loc.name.toUpperCase()}`} <ArrowRightLong />
                   </div>
                 </div>
               </div>
