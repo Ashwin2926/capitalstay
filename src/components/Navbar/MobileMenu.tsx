@@ -121,7 +121,7 @@ function MenuBody({ currentPath, onClose, onNavigate, onListProperty }: Omit<Pro
       {/* Top bar mirrors the site header */}
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-4">
         <a href="/" onClick={(e) => onNavigate(e, "home")} aria-label="Capital Stay UAE Homepage">
-          <img src="/assets/logo_white.webp" alt="Capital Stay UAE Holiday Homes" className="h-8" />
+          <img src="/assets/logo_white_tight.webp" alt="Capital Stay UAE Holiday Homes" className="h-7 w-auto" />
         </a>
         <button
           ref={closeRef}
