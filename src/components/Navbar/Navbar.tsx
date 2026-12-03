@@ -245,8 +245,11 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
 
   const desktopDropdownRightAligned = `${desktopDropdownClass} right-0 left-auto`;
 
+  // Over the hero photo: full-white links with a soft shadow so they read on bright areas too.
+  const overPhoto = isTransparent ? "[text-shadow:0_1px_10px_rgba(2,6,23,0.6)]" : "";
   const getNavLinkClasses = (isActive: boolean) => {
-    return `${linkBase} ${isActive ? "font-semibold border-b border-blue-500 text-white" : "font-medium text-white/80"} hover:${HOVER_COLOR_CLASS}`;
+    const idle = isTransparent ? "text-white/95" : "text-white/80";
+    return `${linkBase} ${overPhoto} ${isActive ? "font-semibold border-b border-blue-500 text-white" : `font-medium ${idle}`} hover:${HOVER_COLOR_CLASS}`;
   };
 
   const isHomeActive = currentPath === "";
@@ -258,10 +261,15 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
   return (
     <nav className={`${base} ${heightClass} ${bgClass}`} role="navigation" aria-label="Main Navigation">
       <SiteNavigationSchema />
+      {/* Soft shade at the top of the hero photo, only while the header is transparent */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-slate-950/60 via-slate-950/25 to-transparent transition-opacity duration-300 ${isTransparent ? "opacity-100" : "opacity-0"}`}
+      />
 
       <div className="container mx-auto px-4 flex justify-between items-center w-full">
         <a href="/" onClick={(e) => handleLinkClick(e, "home")} aria-label="Capital Stay UAE Homepage">
-          <img src={whiteLogo} alt="Capital Stay UAE Holiday Homes" className={`transition-all ${isTransparent ? "h-10" : "h-8"}`} />
+          <img src={whiteLogo} alt="Capital Stay UAE Holiday Homes" className={`transition-all ${isTransparent ? "h-10 drop-shadow-[0_1px_6px_rgba(2,6,23,0.55)]" : "h-8"}`} />
         </a>
 
         <button
