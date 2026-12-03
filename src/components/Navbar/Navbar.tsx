@@ -4,7 +4,8 @@ import { FaBars, FaTimes, FaAngleDown } from "react-icons/fa";
 import { prefetchStays } from "../lib/hostaway";
 import MobileMenu from "./MobileMenu";
 
-const whiteLogo = "/assets/logo_white.webp";
+// Trimmed copy of logo_white.webp (no transparent padding) so the mark reads at header size.
+const whiteLogo = "/assets/logo_white_tight.webp";
 
 const HOVER_COLOR_CLASS = "text-blue-500";
 
@@ -269,7 +270,7 @@ export default function Navbar({ toggleForm, isScrolled }: NavbarProps) {
 
       <div className="container mx-auto px-4 flex justify-between items-center w-full">
         <a href="/" onClick={(e) => handleLinkClick(e, "home")} aria-label="Capital Stay UAE Homepage">
-          <img src={whiteLogo} alt="Capital Stay UAE Holiday Homes" className={`transition-all ${isTransparent ? "h-10 drop-shadow-[0_1px_6px_rgba(2,6,23,0.55)]" : "h-8"}`} />
+          <img src={whiteLogo} alt="Capital Stay UAE Holiday Homes" className={`w-auto transition-all ${isTransparent ? "h-9 [filter:drop-shadow(0_1px_1.5px_rgba(2,6,23,0.75))_drop-shadow(0_2px_10px_rgba(2,6,23,0.45))]" : "h-7"}`} />
         </a>
 
         <button
